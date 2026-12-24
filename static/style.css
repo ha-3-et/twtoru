@@ -484,6 +484,11 @@ code {
   box-shadow: 0 0 0 3px var(--accent-ring);
 }
 
+input[type="password"]::-ms-reveal,
+input[type="password"]::-ms-clear {
+  display: none;
+}
+
 .mono-input {
   font-family: "Noto Sans Mono", Consolas, monospace;
   font-size: 13px;
