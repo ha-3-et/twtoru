@@ -82,7 +82,7 @@ async def cors_and_pna_middleware(request: Request, call_next):
     if request.method == "OPTIONS" and allowed:
         headers = {
             "Access-Control-Allow-Origin": origin,
-            "Access-Control-Allow-Methods": "GET, POST, DELETE, OPTIONS",
+            "Access-Control-Allow-Methods": "GET, POST, PATCH, DELETE, OPTIONS",
             "Access-Control-Allow-Headers": "Content-Type",
             "Access-Control-Max-Age": "600",
         }
@@ -419,6 +419,247 @@ def delete_history_entry(entry_id: str):
         items = load_history()
         filtered = [item for item in items if item.get("id") != entry_id]
         save_history(filtered)
+    return {"ok": True}
+
+
+SCHEDULES_PATH = ROOT / "schedules.json"
+scheduler_started = False
+
+
+def load_schedules() -> list[dict]:
+    if not SCHEDULES_PATH.is_file():
+        return []
+    try:
+        data = json.loads(SCHEDULES_PATH.read_text(encoding="utf-8"))
+        return data if isinstance(data, list) else []
+    except (OSError, json.JSONDecodeError):
+        return []
+
+
+def save_schedules(items: list[dict]) -> None:
+    try:
+        SCHEDULES_PATH.write_text(json.dumps(items, ensure_ascii=False, indent=2), encoding="utf-8")
+    except OSError:
+        pass
+
+
+def format_next_run(ts: float | int | None) -> str:
+    if not ts:
+        return ""
+    return datetime.fromtimestamp(float(ts)).strftime("%Y-%m-%d %H:%M")
+
+
+async def run_scheduled_job(entry: dict) -> None:
+    mode = entry.get("mode", "account")
+    value = str(entry.get("value", "")).strip()
+    output = str(entry.get("output", "")).strip()
+    relation = str(entry.get("relation", "following")).strip()
+    limit = int(entry.get("limit") or 1000)
+    with job_lock:
+        if job["running"]:
+            return
+        stop_event.clear()
+        job["running"] = True
+        job["done"] = False
+        job["last_output"] = output
+        job["status"] = f"定期実行中: {value}"
+        job["logs"] = [f"[定期実行] {value} の取得を開始しました。"]
+    history_status = "done"
+    history_message = "処理が完了しました。"
+    try:
+        await asyncio.to_thread(run_fetch_worker, mode, value, output, "", "", False, relation, limit)
+        with job_lock:
+            if stop_event.is_set():
+                history_status = "cancelled"
+                history_message = "取得を中止しました。保存済みデータは残っています。"
+            job["status"] = history_message
+            job["done"] = True
+    except Exception as error:
+        history_status = "error"
+        history_message = translate_error(error)
+        with job_lock:
+            job["status"] = f"エラー: {history_message}"
+            job["logs"].append(f"[エラー] {history_message}")
+    finally:
+        with job_lock:
+            job["running"] = False
+        append_history(
+            {
+                "id": uuid.uuid4().hex[:12],
+                "mode": mode,
+                "relation": relation,
+                "query": value,
+                "output": output,
+                "start": "",
+                "end": "",
+                "recheck": False,
+                "limit": limit,
+                "status": history_status,
+                "message": history_message,
+                "count": count_jsonl_lines(resolve_output_path(output)),
+                "timestamp": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
+            }
+        )
+
+
+def compute_next_run_ts(entry: dict, now_ts: float | None = None) -> float:
+    now = time.time() if now_ts is None else now_ts
+    schedule_type = str(entry.get("schedule_type", "interval")).strip()
+    if schedule_type == "daily":
+        run_time = str(entry.get("run_time", "09:00")).strip()
+        match = re.match(r"^(\d{1,2}):(\d{2})$", run_time)
+        hour, minute = (int(match.group(1)), int(match.group(2))) if match else (9, 0)
+        hour = max(0, min(23, hour))
+        minute = max(0, min(59, minute))
+        interval_days = max(1, min(365, int(entry.get("interval_days") or 1)))
+        now_dt = datetime.fromtimestamp(now)
+        candidate = now_dt.replace(hour=hour, minute=minute, second=0, microsecond=0)
+        if candidate.timestamp() <= now:
+            candidate += timedelta(days=interval_days)
+        return candidate.timestamp()
+    interval_min = max(5, min(10080, int(entry.get("interval_minutes") or 60)))
+    return now + interval_min * 60
+
+
+def start_scheduler_loop(loop: asyncio.AbstractEventLoop) -> None:
+    def worker() -> None:
+        while True:
+            time.sleep(15)
+            now = time.time()
+            due: list[dict] = []
+            with job_lock:
+                if job["running"]:
+                    continue
+                items = load_schedules()
+                changed = False
+                for item in items:
+                    if not item.get("enabled", True):
+                        continue
+                    next_ts = float(item.get("next_run_ts") or 0)
+                    if next_ts and now >= next_ts:
+                        item["last_run_at"] = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+                        item["next_run_ts"] = compute_next_run_ts(item, now)
+                        item["next_run_at"] = format_next_run(item["next_run_ts"])
+                        due.append(dict(item))
+                        changed = True
+                        break
+                if changed:
+                    save_schedules(items)
+            for entry in due:
+                asyncio.run_coroutine_threadsafe(run_scheduled_job(entry), loop)
+
+    threading.Thread(target=worker, daemon=True).start()
+
+
+@app.on_event("startup")
+async def on_startup():
+    global scheduler_started
+    if not scheduler_started:
+        scheduler_started = True
+        start_scheduler_loop(asyncio.get_running_loop())
+
+
+@app.get("/api/schedules")
+def get_schedules():
+    with job_lock:
+        items = load_schedules()
+        for item in items:
+            if item.get("next_run_ts"):
+                item["next_run_at"] = format_next_run(item["next_run_ts"])
+        return items
+
+
+@app.post("/api/schedules")
+def add_schedule(payload: dict):
+    mode = str(payload.get("mode", "account")).strip()
+    value = str(payload.get("value", "")).strip()
+    output = str(payload.get("output", "")).strip()
+    relation = str(payload.get("relation", "following")).strip()
+    schedule_type = str(payload.get("schedule_type", "interval")).strip()
+    if schedule_type not in {"interval", "daily"}:
+        schedule_type = "interval"
+    if mode not in {"account", "search", "follow"}:
+        raise HTTPException(400, "取得モードが不正です")
+    if not value:
+        raise HTTPException(400, "ユーザー名または検索語を入力してください")
+    if not output:
+        raise HTTPException(400, "保存先を入力してください")
+    try:
+        limit = int(payload.get("limit") or 1000)
+    except (TypeError, ValueError):
+        limit = 1000
+    try:
+        interval_minutes = int(payload.get("interval_minutes") or 60)
+    except (TypeError, ValueError):
+        interval_minutes = 60
+    interval_minutes = max(5, min(10080, interval_minutes))
+    try:
+        interval_days = int(payload.get("interval_days") or 1)
+    except (TypeError, ValueError):
+        interval_days = 1
+    interval_days = max(1, min(365, interval_days))
+    run_time = str(payload.get("run_time", "09:00")).strip() or "09:00"
+    if schedule_type == "daily" and not re.match(r"^([01]?\d|2[0-3]):[0-5]\d$", run_time):
+        raise HTTPException(400, "実行時刻は HH:MM 形式で指定してください")
+    entry = {
+        "id": uuid.uuid4().hex[:12],
+        "enabled": True,
+        "mode": mode,
+        "value": value,
+        "output": output,
+        "relation": relation if mode == "follow" else "following",
+        "limit": max(1, limit),
+        "schedule_type": schedule_type,
+        "interval_minutes": interval_minutes,
+        "run_time": run_time,
+        "interval_days": interval_days,
+        "last_run_at": "",
+        "next_run_ts": 0.0,
+        "next_run_at": "",
+    }
+    entry["next_run_ts"] = compute_next_run_ts(entry)
+    entry["next_run_at"] = format_next_run(entry["next_run_ts"])
+    with job_lock:
+        items = load_schedules()
+        items.insert(0, entry)
+        save_schedules(items)
+    return entry
+
+
+@app.patch("/api/schedules/{schedule_id}")
+def update_schedule(schedule_id: str, payload: dict):
+    with job_lock:
+        items = load_schedules()
+        found = None
+        for item in items:
+            if item.get("id") == schedule_id:
+                if "enabled" in payload:
+                    item["enabled"] = bool(payload["enabled"])
+                if "schedule_type" in payload and payload["schedule_type"] in {"interval", "daily"}:
+                    item["schedule_type"] = payload["schedule_type"]
+                if "interval_minutes" in payload:
+                    item["interval_minutes"] = max(5, min(10080, int(payload["interval_minutes"])))
+                if "run_time" in payload:
+                    item["run_time"] = str(payload["run_time"]).strip() or "09:00"
+                if "interval_days" in payload:
+                    item["interval_days"] = max(1, min(365, int(payload["interval_days"])))
+                if item.get("enabled", True):
+                    item["next_run_ts"] = compute_next_run_ts(item)
+                    item["next_run_at"] = format_next_run(item["next_run_ts"])
+                found = item
+                break
+        if not found:
+            raise HTTPException(404, "定期実行設定が見つかりません")
+        save_schedules(items)
+        return found
+
+
+@app.delete("/api/schedules/{schedule_id}")
+def delete_schedule(schedule_id: str):
+    with job_lock:
+        items = load_schedules()
+        filtered = [item for item in items if item.get("id") != schedule_id]
+        save_schedules(filtered)
     return {"ok": True}
 
 

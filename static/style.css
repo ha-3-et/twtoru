@@ -1348,11 +1348,99 @@ input[type="password"]::-ms-clear {
 /* =========================================================
    Responsive
    ========================================================= */
+.schedule-card {
+  padding: 16px 18px 18px;
+}
+
+.schedule-controls {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.schedule-inline-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.schedule-inline-group.hidden {
+  display: none;
+}
+
+.schedule-type-select,
+.schedule-unit-select,
+.schedule-time-input {
+  width: auto;
+  height: 36px;
+  padding: 0 10px;
+  font-size: 13px;
+}
+
+.schedule-num-input {
+  width: 72px;
+  height: 36px;
+  padding: 0 10px;
+  font-size: 13px;
+}
+
+#add-schedule-button {
+  height: 36px;
+  padding: 0 14px;
+}
+
+.schedule-suffix {
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.schedule-list {
+  display: grid;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.empty-hint {
+  margin: 0;
+  padding: 12px 14px;
+  border: 1px dashed var(--border-strong);
+  border-radius: var(--radius-md);
+  color: var(--muted);
+  font-size: 12.5px;
+  text-align: center;
+}
+
+.schedule-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 12px 14px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border);
+  background: var(--bg-subtle);
+}
+
+.schedule-info {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+
+.schedule-top {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
 .input-history {
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
-  margin-top: 8px;
+  margin-top: 6px;
 }
 
 .input-history.hidden {
@@ -1363,8 +1451,8 @@ input[type="password"]::-ms-clear {
   display: inline-flex;
   align-items: center;
   border-radius: 999px;
-  border: 1px solid var(--border, #d0d7de);
-  background: var(--surface-subtle, var(--surface-2, rgba(127, 127, 127, 0.08)));
+  border: 1px solid var(--border);
+  background: var(--bg-subtle);
   font-size: 12px;
   overflow: hidden;
 }

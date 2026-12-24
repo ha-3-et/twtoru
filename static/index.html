@@ -349,6 +349,37 @@
               </div>
             </section>
 
+            <section class="surface-card schedule-card">
+              <div class="log-heading">
+                <div class="log-heading-left">
+                  <h2>定期実行</h2>
+                  <span id="schedule-count" class="log-count">0 件</span>
+                </div>
+              </div>
+              <div class="schedule-controls">
+                <select id="schedule-type" class="text-input schedule-type-select" aria-label="スケジュール種別">
+                  <option value="interval">間隔で指定</option>
+                  <option value="daily">時刻＋間隔で指定</option>
+                </select>
+                <span id="schedule-interval-group" class="schedule-inline-group">
+                  <input id="schedule-interval-value" class="text-input schedule-num-input" type="number" min="1" value="1" aria-label="間隔の値" />
+                  <select id="schedule-interval-unit" class="text-input schedule-unit-select" aria-label="間隔の単位">
+                    <option value="minutes">分ごと</option>
+                    <option value="hours" selected>時間ごと</option>
+                  </select>
+                </span>
+                <span id="schedule-daily-group" class="schedule-inline-group hidden">
+                  <input id="schedule-run-time" class="text-input schedule-time-input" type="time" value="09:00" aria-label="実行時刻" />
+                  <input id="schedule-interval-days" class="text-input schedule-num-input" type="number" min="1" max="365" value="1" aria-label="実行間隔（日）" />
+                  <span class="schedule-suffix">日ごと</span>
+                </span>
+                <button id="add-schedule-button" class="soft-button compact" type="button">現在の条件を登録</button>
+              </div>
+              <div id="schedule-list" class="schedule-list">
+                <p class="empty-hint">定期実行の登録はまだありません。</p>
+              </div>
+            </section>
+
             <section class="surface-card log-card">
               <div class="log-heading">
                 <div class="log-heading-left">

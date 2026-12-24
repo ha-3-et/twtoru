@@ -453,6 +453,169 @@ $('copy-log').addEventListener('click', async () => {
   }
 });
 
+/* ---------- Schedules ---------- */
+const scheduleListEl = $('schedule-list');
+const scheduleCountEl = $('schedule-count');
+const scheduleTypeEl = $('schedule-type');
+const scheduleIntervalGroupEl = $('schedule-interval-group');
+const scheduleIntervalValueEl = $('schedule-interval-value');
+const scheduleIntervalUnitEl = $('schedule-interval-unit');
+const scheduleDailyGroupEl = $('schedule-daily-group');
+const scheduleRunTimeEl = $('schedule-run-time');
+const scheduleIntervalDaysEl = $('schedule-interval-days');
+const addScheduleButton = $('add-schedule-button');
+
+function updateScheduleInputs() {
+  const isDaily = scheduleTypeEl?.value === 'daily';
+  scheduleIntervalGroupEl?.classList.toggle('hidden', isDaily);
+  scheduleDailyGroupEl?.classList.toggle('hidden', !isDaily);
+}
+
+if (scheduleTypeEl) {
+  scheduleTypeEl.addEventListener('change', updateScheduleInputs);
+  updateScheduleInputs();
+}
+
+function formatScheduleRule(item) {
+  if (item.schedule_type === 'daily') {
+    const days = Number(item.interval_days || 1);
+    const dayLabel = days === 1 ? '毎日' : `${days}日ごと`;
+    return `${dayLabel} ${item.run_time || '09:00'}`;
+  }
+  const minutes = Number(item.interval_minutes || 60);
+  if (minutes >= 60 && minutes % 60 === 0) return `${minutes / 60}時間ごと`;
+  return `${minutes}分ごと`;
+}
+
+async function loadSchedules() {
+  if (!scheduleListEl) return;
+  try {
+    const response = await fetch('/api/schedules', { cache: 'no-store' });
+    if (!response.ok) return;
+    const items = await response.json();
+    renderSchedules(Array.isArray(items) ? items : []);
+  } catch {
+    // ignore
+  }
+}
+
+function renderSchedules(items) {
+  if (!scheduleListEl) return;
+  if (scheduleCountEl) scheduleCountEl.textContent = `${items.length} 件`;
+  scheduleListEl.innerHTML = '';
+  if (!items.length) {
+    const empty = document.createElement('p');
+    empty.className = 'empty-hint';
+    empty.textContent = '定期実行の登録はまだありません。';
+    scheduleListEl.append(empty);
+    return;
+  }
+  for (const item of items) {
+    const row = document.createElement('div');
+    row.className = 'schedule-item';
+
+    const info = document.createElement('div');
+    info.className = 'schedule-info';
+
+    const top = document.createElement('div');
+    top.className = 'schedule-top';
+
+    const badge = document.createElement('span');
+    badge.className = 'history-mode-badge';
+    badge.textContent = item.mode === 'search' ? '検索' : item.mode === 'follow' ? (item.relation === 'followers' ? 'フォロワー' : 'フォロー') : 'アカウント';
+
+    const status = document.createElement('span');
+    status.className = `account-status ${item.enabled ? 'ok' : 'warn'}`;
+    status.textContent = item.enabled ? '有効' : '停止中';
+
+    const q = document.createElement('strong');
+    q.textContent = item.value || '(未指定)';
+
+    top.append(badge, status, q);
+
+    const meta = document.createElement('div');
+    meta.className = 'history-detail';
+    const parts = [formatScheduleRule(item)];
+    if (item.limit) parts.push(`上限: ${Number(item.limit).toLocaleString()} 件`);
+    if (item.enabled && item.next_run_at) parts.push(`次回: ${item.next_run_at}`);
+    if (item.last_run_at) parts.push(`前回: ${item.last_run_at}`);
+    meta.textContent = parts.join(' · ');
+
+    info.append(top, meta);
+
+    const actions = document.createElement('div');
+    actions.className = 'history-item-actions';
+
+    const toggle = document.createElement('button');
+    toggle.type = 'button';
+    toggle.className = 'soft-button compact';
+    toggle.textContent = item.enabled ? '停止' : '再開';
+    toggle.addEventListener('click', async () => {
+      await fetch(`/api/schedules/${encodeURIComponent(item.id)}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ enabled: !item.enabled }),
+      });
+      await loadSchedules();
+    });
+
+    const del = document.createElement('button');
+    del.type = 'button';
+    del.className = 'soft-button compact';
+    del.textContent = '削除';
+    del.addEventListener('click', async () => {
+      await fetch(`/api/schedules/${encodeURIComponent(item.id)}`, { method: 'DELETE' });
+      await loadSchedules();
+    });
+
+    actions.append(toggle, del);
+    row.append(info, actions);
+    scheduleListEl.append(row);
+  }
+}
+
+if (addScheduleButton) {
+  addScheduleButton.addEventListener('click', async () => {
+    const value = queryInput.value.trim();
+    const output = outputInput.value.trim();
+    if (!value || !output) {
+      showValidationMessage(!value ? 'ユーザー名または検索語を入力してください' : '保存先を入力してください');
+      return;
+    }
+    clearValidationMessage();
+    const rawLimit = limitInput.value.trim();
+    const limit = rawLimit ? Number.parseInt(rawLimit, 10) : 1000;
+    const schedule_type = scheduleTypeEl?.value === 'daily' ? 'daily' : 'interval';
+    const intervalVal = Math.max(1, Number.parseInt(scheduleIntervalValueEl?.value || '1', 10) || 1);
+    const interval_minutes = scheduleIntervalUnitEl?.value === 'hours' ? intervalVal * 60 : Math.max(5, intervalVal);
+    const run_time = scheduleRunTimeEl?.value || '09:00';
+    const interval_days = Math.max(1, Number.parseInt(scheduleIntervalDaysEl?.value || '1', 10) || 1);
+    const response = await fetch('/api/schedules', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        mode,
+        value,
+        output,
+        relation: followRelation,
+        limit: Number.isFinite(limit) && limit > 0 ? limit : 1000,
+        schedule_type,
+        interval_minutes,
+        run_time,
+        interval_days,
+      }),
+    });
+    if (!response.ok) {
+      const err = await response.json().catch(() => ({}));
+      showValidationMessage(err.detail || '定期実行の登録に失敗しました');
+      return;
+    }
+    await loadSchedules();
+  });
+}
+
+loadSchedules();
+
 /* ---------- Fetch ---------- */
 async function startFetch(recheck = false) {
   const value = queryInput.value.trim();
