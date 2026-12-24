@@ -7,6 +7,7 @@ let previousLogs = [];
 let logClearedCount = 0;
 let localValidationMessage = false;
 let outputCustomized = false;
+let defaultDataDir = 'data';
 
 const navButtons = {
   account: $('nav-account'),
@@ -217,12 +218,21 @@ resetStateButton.addEventListener('click', async () => {
   }
 });
 
+function joinOutputPath(subdir, filename) {
+  if (defaultDataDir === 'data') {
+    return `data/${subdir}/${filename}`;
+  }
+  const sep = defaultDataDir.includes('\\') ? '\\' : '/';
+  const trimmed = defaultDataDir.replace(/[\\/]+$/, '');
+  return `${trimmed}${sep}${subdir}${sep}${filename}`;
+}
+
 function updateDefaultOutput() {
   if (outputCustomized) return;
   if (mode === 'search') {
     const now = new Date();
     const today = `${now.getFullYear()}${String(now.getMonth() + 1).padStart(2, '0')}${String(now.getDate()).padStart(2, '0')}`;
-    outputInput.value = `data/search/search_${today}.jsonl`;
+    outputInput.value = joinOutputPath('search', `search_${today}.jsonl`);
     scheduleOutputInfo();
     return;
   }
@@ -233,11 +243,11 @@ function updateDefaultOutput() {
     .replace(/[. ]+$/, '');
   if (mode === 'follow') {
     const base = username ? `${username}_${followRelation}` : followRelation;
-    outputInput.value = `data/${followRelation}/${base}.jsonl`;
+    outputInput.value = joinOutputPath(followRelation, `${base}.jsonl`);
     scheduleOutputInfo();
     return;
   }
-  outputInput.value = username ? `data/accounts/${username}_tweets.jsonl` : 'data/accounts/tweets.jsonl';
+  outputInput.value = joinOutputPath('accounts', username ? `${username}_tweets.jsonl` : 'tweets.jsonl');
   scheduleOutputInfo();
 }
 
@@ -868,7 +878,22 @@ $('account-add').addEventListener('click', async () => {
 });
 
 /* ---------- Init ---------- */
+async function loadConfig() {
+  try {
+    const response = await fetch('/api/config', { cache: 'no-store' });
+    if (!response.ok) return;
+    const cfg = await response.json();
+    if (cfg.data_dir) {
+      defaultDataDir = cfg.data_dir;
+      if (!outputCustomized) {
+        updateDefaultOutput();
+      }
+    }
+  } catch (_) {}
+}
+
 updateMode();
+loadConfig();
 refreshAccounts().catch(() => {});
 
 /* ---------- Live reload ---------- */

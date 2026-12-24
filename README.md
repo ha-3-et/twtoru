@@ -5,7 +5,7 @@ Xの投稿・検索結果・フォロー・フォロワー情報を取得して 
 ## Windows 配布版（Releases）
 
 - **ポータブル版（`twtoru.exe`）**: ダウンロードしてそのまま起動できます。`accounts.db` や `data/` は `twtoru.exe` と同じフォルダーに保存されます。
-- **インストーラー版（`twtoru-setup.exe`）**: スタートメニュー（および任意のデスクトップショートカット）に登録して使えます。`accounts.db` や `data/` は `%LOCALAPPDATA%\twtoru` に保存されるため、上書き更新やアンインストールをしてもデータが残ります。
+- **インストーラー版（`twtoru-setup.exe`）**: スタートメニュー（および任意のデスクトップショートカット）に登録して使えます。取得データ（JSONL）は `ドキュメント\twtoru` に保存され、アプリ内部データ（`accounts.db` / `history.json`）は `%LOCALAPPDATA%\twtoru` に保存されるため、上書き更新やアンインストールをしてもデータが残ります。
 
 ## GUI版（ソースコードから起動）
 

@@ -27,20 +27,48 @@ from twscrape import API
 from main import fetch_follows, fetch_posts, fetch_search_results, normalize_username
 
 
+def is_installed_build() -> bool:
+    return getattr(sys, "frozen", False) and (Path(sys.executable).resolve().parent / "installed.flag").is_file()
+
+
+def windows_documents_dir() -> Path:
+    if os.name == "nt":
+        try:
+            import ctypes
+            from ctypes import wintypes
+
+            buf = ctypes.create_unicode_buffer(wintypes.MAX_PATH)
+            # CSIDL_PERSONAL = 5 (Documents folder, respects OneDrive redirection)
+            if ctypes.windll.shell32.SHGetFolderPathW(None, 5, None, 0, buf) == 0 and buf.value:
+                return Path(buf.value)
+        except Exception:
+            pass
+    return Path.home() / "Documents"
+
+
 def resolve_app_root() -> Path:
+    if is_installed_build():
+        base = Path(os.environ.get("LOCALAPPDATA") or Path.home())
+        data_root = base / "twtoru"
+        data_root.mkdir(parents=True, exist_ok=True)
+        return data_root
     if getattr(sys, "frozen", False):
-        exe_dir = Path(sys.executable).resolve().parent
-        if (exe_dir / "installed.flag").is_file():
-            base = Path(os.environ.get("LOCALAPPDATA") or Path.home())
-            data_root = base / "twtoru"
-            data_root.mkdir(parents=True, exist_ok=True)
-            return data_root
-        return exe_dir
+        return Path(sys.executable).resolve().parent
     return Path(__file__).resolve().parent
 
 
+def resolve_data_root() -> Path:
+    if is_installed_build():
+        docs_dir = windows_documents_dir() / "twtoru"
+        docs_dir.mkdir(parents=True, exist_ok=True)
+        return docs_dir
+    return ROOT / "data"
+
+
+IS_INSTALLED = is_installed_build()
 BUNDLE_ROOT = Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parent))
 ROOT = resolve_app_root()
+DATA_ROOT = resolve_data_root()
 STATIC = BUNDLE_ROOT / "static"
 app = FastAPI(title="ついとる")
 app.mount("/static", StaticFiles(directory=STATIC), name="static")
@@ -167,9 +195,12 @@ def detect_wait_status(line: str) -> str | None:
 
 def resolve_output_path(path_text: str) -> Path:
     target = Path(path_text).expanduser()
-    if not target.is_absolute():
-        target = ROOT / target
-    return target
+    if target.is_absolute():
+        return target
+    parts = target.parts
+    if parts and parts[0].lower() == "data":
+        return DATA_ROOT.joinpath(*parts[1:])
+    return ROOT / target
 
 
 class LogWriter(io.TextIOBase):
@@ -196,6 +227,14 @@ def index():
 @app.get("/favicon.ico")
 def favicon():
     return FileResponse(BUNDLE_ROOT / "public" / "assets" / "logo" / "favicon" / "favicon.ico")
+
+
+@app.get("/api/config")
+def get_config():
+    return {
+        "is_installed": IS_INSTALLED,
+        "data_dir": str(DATA_ROOT) if IS_INSTALLED else "data",
+    }
 
 
 @app.get("/api/state")
