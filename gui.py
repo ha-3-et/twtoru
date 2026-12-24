@@ -13,10 +13,13 @@ import threading
 ROOT = Path(__file__).resolve().parent
 
 
-def missing_packages(app_mode: bool) -> list[str]:
-    required = [("twscrape", "twscrape"), ("fastapi", "fastapi"), ("uvicorn", "uvicorn")]
-    if app_mode:
-        required.append(("webview", "pywebview"))
+def missing_packages() -> list[str]:
+    required = [
+        ("twscrape", "twscrape"),
+        ("fastapi", "fastapi"),
+        ("uvicorn", "uvicorn"),
+        ("webview", "pywebview"),
+    ]
     return [package for module, package in required if find_spec(module) is None]
 
 
@@ -100,8 +103,7 @@ def install_missing(packages: list[str]) -> bool:
 
 
 if __name__ == "__main__":
-    app_mode = "--app" in sys.argv[1:]
-    missing = missing_packages(app_mode)
+    missing = missing_packages()
     if missing and not install_missing(missing):
         raise SystemExit(1)
     web_app = ROOT / "webapp.py"

@@ -4,10 +4,8 @@ import io
 import os
 import re
 import subprocess
-import sys
 import threading
 import time
-import webbrowser
 from datetime import date, timedelta
 from pathlib import Path
 
@@ -381,50 +379,46 @@ async def remove_account(alias: str):
 
 if __name__ == "__main__":
     os.chdir(ROOT)
-    if "--app" in sys.argv:
-        import webview
+    import webview
 
-        if os.name == "nt":
-            try:
-                import ctypes
+    if os.name == "nt":
+        try:
+            import ctypes
 
-                ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID("tsuitoru.app")
-            except Exception:
-                pass
+            ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID("tsuitoru.app")
+        except Exception:
+            pass
 
-        def run_server():
-            uvicorn.run(app, host="127.0.0.1", port=8092, reload=False)
-
-        threading.Thread(target=run_server, daemon=True).start()
-        for _ in range(80):
-            try:
-                import urllib.request
-
-                urllib.request.urlopen("http://127.0.0.1:8092/", timeout=0.25).close()
-                break
-            except Exception:
-                time.sleep(0.25)
-        win_w, win_h = 1080, 820
-        win_x = win_y = None
-        primary_screen = None
-        if webview.screens:
-            primary_screen = webview.screens[0]
-            win_w = min(win_w, max(760, primary_screen.width - 40))
-            win_h = min(win_h, max(640, primary_screen.height - 60))
-            win_x = max(0, (primary_screen.width - win_w) // 2)
-            win_y = max(0, (primary_screen.height - win_h) // 2)
-        webview.create_window(
-            "ついとる",
-            "http://127.0.0.1:8092",
-            width=win_w,
-            height=win_h,
-            x=win_x,
-            y=win_y,
-            screen=primary_screen,
-            min_size=(760, 640),
-        )
-        icon_path = ROOT / "public" / "assets" / "logo" / "favicon" / "favicon.ico"
-        webview.start(debug=True, icon=str(icon_path) if icon_path.is_file() else None)
-    else:
-        threading.Timer(1.0, lambda: webbrowser.open("http://127.0.0.1:8092")).start()
+    def run_server():
         uvicorn.run(app, host="127.0.0.1", port=8092, reload=False)
+
+    threading.Thread(target=run_server, daemon=True).start()
+    for _ in range(80):
+        try:
+            import urllib.request
+
+            urllib.request.urlopen("http://127.0.0.1:8092/", timeout=0.25).close()
+            break
+        except Exception:
+            time.sleep(0.25)
+    win_w, win_h = 1080, 820
+    win_x = win_y = None
+    primary_screen = None
+    if webview.screens:
+        primary_screen = webview.screens[0]
+        win_w = min(win_w, max(760, primary_screen.width - 40))
+        win_h = min(win_h, max(640, primary_screen.height - 60))
+        win_x = max(0, (primary_screen.width - win_w) // 2)
+        win_y = max(0, (primary_screen.height - win_h) // 2)
+    webview.create_window(
+        "ついとる",
+        "http://127.0.0.1:8092",
+        width=win_w,
+        height=win_h,
+        x=win_x,
+        y=win_y,
+        screen=primary_screen,
+        min_size=(760, 640),
+    )
+    icon_path = ROOT / "public" / "assets" / "logo" / "favicon" / "favicon.ico"
+    webview.start(debug=True, icon=str(icon_path) if icon_path.is_file() else None)
