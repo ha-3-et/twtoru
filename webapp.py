@@ -23,6 +23,7 @@ if sys.stderr is None:
     sys.stderr = open(os.devnull, "w", encoding="utf-8")
 
 from twscrape import API
+from twscrape.logger import logger as twscrape_logger
 
 from main import fetch_follows, fetch_posts, fetch_search_results, normalize_username
 
@@ -195,6 +196,7 @@ def translate_error(error: Exception) -> str:
 
 
 RATE_LIMIT_RE = re.compile(r"next\s+available\s+at\s+(\d{1,2}:\d{2}(?::\d{2})?)", re.IGNORECASE)
+RECHECK_RE = re.compile(r"再確認中:\s*(\d{4}-\d{2}-\d{2})\s*〜\s*(\d{4}-\d{2}-\d{2})")
 
 
 def detect_wait_status(line: str) -> str | None:
@@ -203,6 +205,9 @@ def detect_wait_status(line: str) -> str | None:
         return f"レート制限のため待機中（再開予定: {match.group(1)}）"
     if "no account available" in line.lower():
         return "レート制限またはアカウント制限のため待機中…"
+    recheck_match = RECHECK_RE.search(line)
+    if recheck_match:
+        return f"全期間を再確認中: {recheck_match.group(1)} 〜 {recheck_match.group(2)}"
     return None
 
 
@@ -418,34 +423,41 @@ def run_cancellable(coro, cancel_event: threading.Event):
 def run_fetch_worker(mode, value, output_text, start_text, end_text, recheck, relation="following", limit=0):
     output = resolve_output_path(output_text)
     effective_limit = limit if limit and limit > 0 else 1000
-    if mode == "follow":
-        with contextlib.redirect_stdout(LogWriter()), contextlib.redirect_stderr(LogWriter()):
-            run_cancellable(fetch_follows(value, relation, output, effective_limit, stop_event=stop_event), stop_event)
-        return
-    post_limit = effective_limit
-    is_search = mode == "search"
-    username = normalize_username(value) if not is_search else None
-    query = None
-    author_filter = None
-    start_day = end_day = None
-    if start_text and end_text:
-        start_day = date.fromisoformat(start_text)
-        end_day = date.fromisoformat(end_text)
-        if end_day < start_day:
-            raise ValueError("終了日は開始日以降にしてください")
-    if is_search:
-        query = value
-    elif start_day:
-        query = f"from:{username} since:{start_day.isoformat()} until:{(end_day + timedelta(days=1)).isoformat()}"
-        author_filter = username
+    log_writer = LogWriter()
+    sink_id = twscrape_logger.add(lambda msg: log_writer.write(str(msg)), format="{level}: {message}")
+    try:
+        with contextlib.redirect_stdout(log_writer), contextlib.redirect_stderr(log_writer):
+            if mode == "follow":
+                run_cancellable(fetch_follows(value, relation, output, effective_limit, stop_event=stop_event), stop_event)
+                return
+            post_limit = effective_limit
+            is_search = mode == "search"
+            username = normalize_username(value) if not is_search else None
+            query = None
+            author_filter = None
+            start_day = end_day = None
+            if start_text and end_text:
+                start_day = date.fromisoformat(start_text)
+                end_day = date.fromisoformat(end_text)
+                if end_day < start_day:
+                    raise ValueError("終了日は開始日以降にしてください")
+            if is_search:
+                query = value
+            elif start_day:
+                query = f"from:{username} since:{start_day.isoformat()} until:{(end_day + timedelta(days=1)).isoformat()}"
+                author_filter = username
 
-    with contextlib.redirect_stdout(LogWriter()), contextlib.redirect_stderr(LogWriter()):
-        if query is not None:
-            if is_search and start_day:
-                query += f" since:{start_day.isoformat()} until:{(end_day + timedelta(days=1)).isoformat()}"
-            run_cancellable(fetch_search_results(query, post_limit, output, author_filter, stop_event=stop_event), stop_event)
-        else:
-            run_cancellable(fetch_posts(username, post_limit, output, recheck, stop_event=stop_event), stop_event)
+            if query is not None:
+                if is_search and start_day:
+                    query += f" since:{start_day.isoformat()} until:{(end_day + timedelta(days=1)).isoformat()}"
+                run_cancellable(fetch_search_results(query, post_limit, output, author_filter, stop_event=stop_event), stop_event)
+            else:
+                run_cancellable(fetch_posts(username, post_limit, output, recheck, stop_event=stop_event), stop_event)
+    finally:
+        try:
+            twscrape_logger.remove(sink_id)
+        except ValueError:
+            pass
 
 
 @app.post("/api/start")

@@ -480,7 +480,8 @@ async def recheck_history(api: API, user, username: str, limit: int, output: Pat
             window_start = max(joined_day, window_end - timedelta(days=6))
             until_day = window_end + timedelta(days=1)
             query = f"from:{username} since:{window_start.isoformat()} until:{until_day.isoformat()}"
-            print(f"Rechecking {window_start} through {window_end}: {query}")
+            print(f"再確認中: {window_start} 〜 {window_end}（{query}）")
+            before_count = saved_count
 
             account_rows = await api.pool.accounts_info()
             if not any(row["active"] and row["logged_in"] for row in account_rows):
@@ -508,6 +509,9 @@ async def recheck_history(api: API, user, username: str, limit: int, output: Pat
                 paused_for_accounts = True
 
             if day_finished:
+                added = saved_count - before_count
+                if added > 0:
+                    print(f"  → 不足投稿を {added} 件追加（今回の合計: {saved_count} 件）")
                 scan_day = window_start - timedelta(days=1)
             state = {
                 "username": username,
@@ -520,16 +524,16 @@ async def recheck_history(api: API, user, username: str, limit: int, output: Pat
             if paused_for_accounts:
                 break
 
-    print(f"Recheck appended {saved_count} missing posts/replies to {output}")
+    print(f"再確認結果: 不足投稿を {saved_count} 件 {output} に追記しました。")
     if cancelled:
         print(f"中止しました: {scan_day} から再確認を再開できます。")
     elif paused_for_accounts:
-        print(f"Recheck paused at {scan_day}: no active logged-in accounts. Reactivate an account, then run with --recheck to resume.")
+        print(f"再確認を一時停止しました（{scan_day}）: 有効な Cookie アカウントがありません。再有効化後に続きから再開できます。")
     elif scan_day < joined_day:
         state_path.unlink(missing_ok=True)
-        print(f"Recheck reached the account creation date ({joined_day}).")
+        print(f"アカウント作成日（{joined_day}）までの全期間再確認が完了しました。")
     else:
-        print(f"Recheck can resume at {scan_day} with --recheck; state: {state_path}")
+        print(f"次回は {scan_day} から再確認を続けられます（状態ファイル: {state_path}）。")
 
 
 async def fetch_posts(username: str, limit: int, output: Path, recheck: bool = False, stop_event=None):
