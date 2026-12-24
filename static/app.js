@@ -464,6 +464,34 @@ const scheduleDailyGroupEl = $('schedule-daily-group');
 const scheduleRunTimeEl = $('schedule-run-time');
 const scheduleIntervalDaysEl = $('schedule-interval-days');
 const addScheduleButton = $('add-schedule-button');
+const backgroundEnabledEl = $('background-enabled');
+
+async function loadAppSettings() {
+  if (!backgroundEnabledEl) return;
+  try {
+    const response = await fetch('/api/settings', { cache: 'no-store' });
+    if (!response.ok) return;
+    const data = await response.json();
+    backgroundEnabledEl.checked = Boolean(data.background_enabled);
+  } catch {
+    // ignore
+  }
+}
+
+if (backgroundEnabledEl) {
+  backgroundEnabledEl.addEventListener('change', async () => {
+    try {
+      await fetch('/api/settings', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ background_enabled: backgroundEnabledEl.checked }),
+      });
+    } catch {
+      // ignore
+    }
+  });
+  loadAppSettings();
+}
 
 function updateScheduleInputs() {
   const isDaily = scheduleTypeEl?.value === 'daily';

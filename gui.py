@@ -107,10 +107,16 @@ def install_missing(packages: list[str]) -> bool:
 
 
 if __name__ == "__main__":
+    background = any(arg in {"--background", "--headless"} for arg in sys.argv[1:])
     if not getattr(sys, "frozen", False):
         missing = missing_packages()
         if missing and not install_missing(missing):
             raise SystemExit(1)
-    from webapp import start_app
+    if background:
+        from webapp import start_server_only
 
-    start_app()
+        start_server_only()
+    else:
+        from webapp import start_app
+
+        start_app()

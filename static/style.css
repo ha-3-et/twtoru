@@ -1395,6 +1395,20 @@ input[type="password"]::-ms-clear {
   color: var(--muted);
 }
 
+.schedule-bg-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 10px;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.schedule-bg-toggle input {
+  width: 16px;
+  height: 16px;
+}
+
 .schedule-list {
   display: grid;
   gap: 8px;

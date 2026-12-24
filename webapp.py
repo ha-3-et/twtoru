@@ -423,7 +423,41 @@ def delete_history_entry(entry_id: str):
 
 
 SCHEDULES_PATH = ROOT / "schedules.json"
+SETTINGS_PATH = ROOT / "settings.json"
 scheduler_started = False
+
+
+def load_settings() -> dict:
+    if not SETTINGS_PATH.is_file():
+        return {"background_enabled": False}
+    try:
+        data = json.loads(SETTINGS_PATH.read_text(encoding="utf-8"))
+        return {"background_enabled": bool(data.get("background_enabled", False))} if isinstance(data, dict) else {"background_enabled": False}
+    except (OSError, json.JSONDecodeError):
+        return {"background_enabled": False}
+
+
+def save_settings(settings: dict) -> None:
+    try:
+        SETTINGS_PATH.write_text(json.dumps(settings, ensure_ascii=False, indent=2), encoding="utf-8")
+    except OSError:
+        pass
+
+
+@app.get("/api/settings")
+def get_settings():
+    with job_lock:
+        return load_settings()
+
+
+@app.post("/api/settings")
+def update_settings(payload: dict):
+    with job_lock:
+        settings = load_settings()
+        if "background_enabled" in payload:
+            settings["background_enabled"] = bool(payload["background_enabled"])
+        save_settings(settings)
+        return settings
 
 
 def load_schedules() -> list[dict]:
@@ -871,6 +905,15 @@ async def remove_account(alias: str):
     return {"ok": True}
 
 
+def start_server_only():
+    os.chdir(ROOT)
+    if sys.stdout is None:
+        sys.stdout = open(os.devnull, "w", encoding="utf-8")
+    if sys.stderr is None:
+        sys.stderr = open(os.devnull, "w", encoding="utf-8")
+    uvicorn.run(app, host="127.0.0.1", port=8092, reload=False, log_config=None)
+
+
 def start_app():
     os.chdir(ROOT)
     if sys.stdout is None:
@@ -908,7 +951,7 @@ def start_app():
         win_h = min(win_h, max(640, primary_screen.height - 60))
         win_x = max(0, (primary_screen.width - win_w) // 2)
         win_y = max(0, (primary_screen.height - win_h) // 2)
-    webview.create_window(
+    window = webview.create_window(
         "ついとる",
         "http://127.0.0.1:8092",
         width=win_w,
@@ -918,6 +961,16 @@ def start_app():
         screen=primary_screen,
         min_size=(760, 640),
     )
+
+    def on_closing():
+        with job_lock:
+            keep_running = bool(load_settings().get("background_enabled", False))
+        if keep_running:
+            window.hide()
+            return False
+        return True
+
+    window.events.closing += on_closing
     icon_path = BUNDLE_ROOT / "public" / "assets" / "logo" / "favicon" / "favicon.ico"
     webview.start(debug=False, icon=str(icon_path) if icon_path.is_file() else None)
 
