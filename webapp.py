@@ -311,6 +311,10 @@ async def start_job(payload: dict):
         raise HTTPException(400, "期間を指定する場合は開始日と終了日の両方を選んでください")
     if mode == "search" and recheck:
         raise HTTPException(400, "検索モードでは全期間再確認を使えません")
+    if mode == "account" and recheck:
+        target = resolve_output_path(output)
+        if not target.is_file() or target.stat().st_size == 0:
+            raise HTTPException(400, "保存済みデータがないため、先に投稿を取得してから再確認してください")
     if mode == "follow" and relation not in {"following", "followers"}:
         raise HTTPException(400, "取得対象はフォロー中またはフォロワーを選んでください")
     with job_lock:

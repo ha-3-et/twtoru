@@ -114,6 +114,36 @@ for (const input of [queryInput, outputInput, limitInput, startInput, endInput])
 }
 
 let outputInfoTimer = null;
+let hasExistingPosts = false;
+let isJobRunning = false;
+
+function updateRecheckButton() {
+  const search = mode === 'search';
+  const follow = mode === 'follow';
+  if (isJobRunning) {
+    recheckButton.disabled = true;
+    recheckButton.title = '';
+    return;
+  }
+  if (search || follow) {
+    recheckButton.textContent = '全期間を再確認';
+    recheckButton.disabled = true;
+    recheckButton.title = '';
+  } else if (startInput.value || endInput.value) {
+    recheckButton.textContent = '期間指定中は対象外';
+    recheckButton.disabled = true;
+    recheckButton.title = '期間をクリアすると全期間を再確認できます';
+  } else if (!hasExistingPosts) {
+    recheckButton.textContent = '全期間を再確認';
+    recheckButton.disabled = true;
+    recheckButton.title = '先に投稿を取得してから再確認できます';
+  } else {
+    recheckButton.textContent = '全期間を再確認';
+    recheckButton.disabled = false;
+    recheckButton.title = '';
+  }
+}
+
 function scheduleOutputInfo() {
   clearTimeout(outputInfoTimer);
   outputInfoTimer = setTimeout(refreshOutputInfo, 250);
@@ -122,13 +152,17 @@ function scheduleOutputInfo() {
 async function refreshOutputInfo() {
   const path = outputInput.value.trim();
   if (!path || currentView === 'accounts') {
+    hasExistingPosts = false;
     outputMeta.classList.add('hidden');
+    updateRecheckButton();
     return;
   }
   try {
     const response = await fetch(`/api/output-info?path=${encodeURIComponent(path)}`, { cache: 'no-store' });
     if (!response.ok) return;
     const info = await response.json();
+    hasExistingPosts = Boolean(info.exists && info.count > 0);
+    updateRecheckButton();
     const parts = [];
     if (info.exists) {
       parts.push(`保存済み: ${info.count.toLocaleString()} 件`);
@@ -221,16 +255,7 @@ function updateMode() {
   } else {
     fetchButton.textContent = fetchText;
   }
-  if (search || follow) {
-    recheckButton.textContent = '全期間を再確認';
-    recheckButton.disabled = true;
-  } else if (startInput.value || endInput.value) {
-    recheckButton.textContent = '期間指定中は対象外';
-    recheckButton.disabled = true;
-  } else {
-    recheckButton.textContent = '全期間を再確認';
-    recheckButton.disabled = false;
-  }
+  updateRecheckButton();
 }
 
 function switchView(view) {
@@ -452,11 +477,13 @@ async function pollState() {
     }
     if (state.running) {
       wasRunning = true;
+      isJobRunning = true;
       progress.classList.remove('hidden');
       stopButton.classList.remove('hidden');
       fetchButton.disabled = true;
-      recheckButton.disabled = true;
+      updateRecheckButton();
     } else {
+      isJobRunning = false;
       if (wasRunning) {
         wasRunning = false;
         refreshOutputInfo();
