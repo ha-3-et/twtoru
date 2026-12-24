@@ -71,13 +71,6 @@ python main.py --help
 | FastAPI + Uvicorn | 画面と取得処理をつなぐローカルサーバー |
 | Tkinter | Windows 標準の保存先ダイアログ表示 |
 
-## Cookieアカウントと配布について
+## Cookieアカウントについて
 
-Cookieには `auth_token` と `ct0` が必要です。自分の X アカウントでログインしたブラウザーの開発者ツールから確認でき、登録済みアカウント情報は `accounts.db` に保存されます。
-
-配布するときは以下を含めてください。
-
-- `main.py`、`gui.py`、`webapp.py`、`requirements.txt`、`README.md`、`start-app.bat`
-- `static/`、`fonts/`、`public/`
-
-個人の Cookie が入った `accounts.db` や、取得済みの `*.jsonl` / `*.bak` / `*.state.json` / `*.recheck.json` は含めないでください。
+Cookieには `auth_token` と `ct0` が必要です。自分の X アカウントでログインしたブラウザーの開発者ツールから確認でき、登録済みアカウント情報は初回利用時に自動作成される `accounts.db` に保存されます。
