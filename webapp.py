@@ -4,6 +4,7 @@ import io
 import os
 import re
 import subprocess
+import sys
 import threading
 import time
 from datetime import date, timedelta
@@ -379,6 +380,10 @@ async def remove_account(alias: str):
 
 if __name__ == "__main__":
     os.chdir(ROOT)
+    if sys.stdout is None:
+        sys.stdout = open(os.devnull, "w", encoding="utf-8")
+    if sys.stderr is None:
+        sys.stderr = open(os.devnull, "w", encoding="utf-8")
     import webview
 
     if os.name == "nt":
@@ -390,7 +395,7 @@ if __name__ == "__main__":
             pass
 
     def run_server():
-        uvicorn.run(app, host="127.0.0.1", port=8092, reload=False)
+        uvicorn.run(app, host="127.0.0.1", port=8092, reload=False, log_config=None)
 
     threading.Thread(target=run_server, daemon=True).start()
     for _ in range(80):
@@ -421,4 +426,4 @@ if __name__ == "__main__":
         min_size=(760, 640),
     )
     icon_path = ROOT / "public" / "assets" / "logo" / "favicon" / "favicon.ico"
-    webview.start(debug=True, icon=str(icon_path) if icon_path.is_file() else None)
+    webview.start(debug=False, icon=str(icon_path) if icon_path.is_file() else None)
