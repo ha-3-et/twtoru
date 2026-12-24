@@ -1,13 +1,14 @@
 import argparse
 import asyncio
 import json
+import re
 import sys
 from datetime import date, datetime, timedelta
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
 from twscrape import API
-from twscrape.models import parse_tweets, parse_users
+from twscrape.models import parse_tweets, parse_user, parse_users
 
 
 def parse_args():
@@ -227,19 +228,61 @@ def is_stopped(stop_event) -> bool:
     return stop_event is not None and stop_event.is_set()
 
 
-async def fetch_follows(username: str, relation: str, output: Path, limit: int = 1000, stop_event=None):
-    if relation not in {"following", "followers"}:
-        raise ValueError("取得対象は following または followers を指定してください")
-    username = username.lstrip("@")
-    label = "フォロー中" if relation == "following" else "フォロワー"
-    api = API(wait_timeout=None, wait_interval=5.0)
-    user = await api.user_by_login(username)
-    if user is None:
-        raise RuntimeError(f"ユーザー @{username} が見つかりませんでした。")
+def normalize_username(raw: str) -> str:
+    value = raw.strip().replace("\u3000", " ").strip()
+    match = re.search(r"https?://(?:www\.)?(?:x|twitter)\.com/([^/?#\s]+)", value, re.IGNORECASE)
+    if match:
+        value = match.group(1)
+    value = value.lstrip("@＠").strip()
+    return value
+
+
+async def resolve_user(api: API, raw_username: str):
+    username = normalize_username(raw_username)
+    if not username:
+        raise ValueError("ユーザー名が空です。X のユーザー名（@やURLを除くID）を入力してください。")
 
     accounts = await api.pool.accounts_info()
     if not any(acc.get("active") and acc.get("logged_in") for acc in accounts):
-        raise RuntimeError("有効な Cookie アカウントがありません。Cookieアカウント画面で確認してください。")
+        raise RuntimeError("有効な Cookie アカウントがありません。「設定 → Cookieアカウント」を確認してください。")
+
+    rep = await api.user_by_login_raw(username)
+    if rep is None:
+        accounts = await api.pool.accounts_info()
+        if not any(acc.get("active") and acc.get("logged_in") for acc in accounts):
+            raise RuntimeError("X アカウントがアクセス制限または無効になった可能性があります。「設定 → Cookieアカウント」を確認してください。")
+        raise RuntimeError(f"@{username} のユーザー情報を取得できませんでした（通信エラーまたは一時的な制限の可能性があります）。")
+
+    user = parse_user(rep)
+    if user is not None:
+        return user, username
+
+    detail = ""
+    try:
+        data = rep.json()
+        errors = data.get("errors") if isinstance(data, dict) else None
+        if errors:
+            first = errors[0]
+            detail = str(first.get("message") or first)
+        else:
+            result = ((data or {}).get("data") or {}).get("user", {}).get("result") or {}
+            if result.get("__typename") == "UserUnavailable":
+                reason = result.get("reason") or "利用不可"
+                detail = f"アカウントが利用不可です（{reason}）"
+    except Exception:
+        pass
+
+    if detail:
+        raise RuntimeError(f"@{username} の情報を取得できませんでした: {detail}")
+    raise RuntimeError(f"ユーザー @{username} が見つかりませんでした。ユーザー名（@やURLを除くID）や凍結・削除状況を確認してください。")
+
+
+async def fetch_follows(username: str, relation: str, output: Path, limit: int = 1000, stop_event=None):
+    if relation not in {"following", "followers"}:
+        raise ValueError("取得対象は following または followers を指定してください")
+    label = "フォロー中" if relation == "following" else "フォロワー"
+    api = API(wait_timeout=None, wait_interval=5.0)
+    user, username = await resolve_user(api, username)
 
     output.parent.mkdir(parents=True, exist_ok=True)
     state_path = output.with_suffix(output.suffix + ".state.json")
@@ -394,9 +437,7 @@ async def fetch_search_results(query: str, limit: int, output: Path, username: s
     api = API(wait_timeout=None, wait_interval=5.0)
     user_id = None
     if username:
-        user = await api.user_by_login(username)
-        if user is None:
-            raise RuntimeError(f"X user not found: {username}")
+        user, username = await resolve_user(api, username)
         user_id = user.id
 
     output.parent.mkdir(parents=True, exist_ok=True)
@@ -497,9 +538,7 @@ async def fetch_posts(username: str, limit: int, output: Path, recheck: bool = F
         raise ValueError("--limit must be at least 1")
 
     api = API(wait_timeout=None, wait_interval=5.0)
-    user = await api.user_by_login(username)
-    if user is None:
-        raise RuntimeError(f"X user not found: {username}")
+    user, username = await resolve_user(api, username)
 
     output.parent.mkdir(parents=True, exist_ok=True)
     state_path = output.with_suffix(output.suffix + ".state.json")

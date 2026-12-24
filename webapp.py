@@ -16,7 +16,7 @@ from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from twscrape import API
 
-from main import fetch_follows, fetch_posts, fetch_search_results
+from main import fetch_follows, fetch_posts, fetch_search_results, normalize_username
 
 
 ROOT = Path(__file__).resolve().parent
@@ -37,13 +37,17 @@ def translate_error(error: Exception) -> str:
 
     if any(k in lower for k in ("no account available", "no active account", "empty pool")):
         return "有効な Cookie アカウントがありません。「設定 → Cookieアカウント」から登録または状態を確認してください。"
-    if any(k in lower for k in ("326", "authorization: denied", "access control", "locked", "suspended", "account is temporarily")):
+    if re.search(r"\b326\b", lower) or any(
+        k in lower for k in ("authorization: denied", "access control", "locked", "suspended", "account is temporarily")
+    ):
         return "X アカウントがアクセス制限またはロックされています。ブラウザーで x.com にログインしてロックを解除してください。"
-    if any(k in lower for k in ("401", "403", "could not authenticate", "invalid or expired token", "bad authentication", "unauthorized")):
+    if re.search(r"\b(401|403)\b", lower) or any(
+        k in lower for k in ("could not authenticate", "invalid or expired token", "bad authentication", "unauthorized")
+    ):
         return "認証に失敗しました。Cookie（auth_token / ct0）が期限切れか無効な可能性があります。登録し直してください。"
-    if any(k in lower for k in ("429", "rate limit", "too many requests")):
+    if re.search(r"\b429\b", lower) or any(k in lower for k in ("rate limit", "too many requests")):
         return "X のレート制限に達しました。しばらく時間を置いてから再度お試しください。"
-    if any(k in lower for k in ("not found", "usernotfound", "404", "does not exist")):
+    if re.search(r"\b404\b", lower) or any(k in lower for k in ("not found", "usernotfound", "does not exist")):
         return "指定されたユーザーまたは対象が見つかりませんでした。ユーザー名を確認してください。"
     if any(k in lower for k in ("protected", "private account")):
         return "非公開アカウントのため情報を取得できませんでした。"
@@ -257,7 +261,7 @@ def run_fetch_worker(mode, value, output_text, start_text, end_text, recheck, re
         return
     post_limit = effective_limit
     is_search = mode == "search"
-    username = value.lstrip("@") if not is_search else None
+    username = normalize_username(value) if not is_search else None
     query = None
     author_filter = None
     start_day = end_day = None
