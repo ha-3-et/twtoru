@@ -1,13 +1,15 @@
 import asyncio
 import contextlib
 import io
+import json
 import os
 import re
 import subprocess
 import sys
 import threading
 import time
-from datetime import date, timedelta
+import uuid
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
 import uvicorn
@@ -35,6 +37,68 @@ app.mount("/assets", StaticFiles(directory=BUNDLE_ROOT / "public" / "assets"), n
 job_lock = threading.Lock()
 stop_event = threading.Event()
 job = {"running": False, "status": "待機中", "logs": [], "last_output": "", "done": False}
+JST = timezone(timedelta(hours=9))
+MAX_HISTORY_ITEMS = 200
+
+
+def history_file() -> Path:
+    return ROOT / "data" / "history.json"
+
+
+def count_jsonl_lines(path: Path) -> int:
+    if not path.is_file():
+        return 0
+    count = 0
+    try:
+        with path.open("rb") as file:
+            for chunk in iter(lambda: file.read(1024 * 1024), b""):
+                count += chunk.count(b"\n")
+    except OSError:
+        return 0
+    return count
+
+
+def load_history() -> list[dict]:
+    path = history_file()
+    if not path.is_file():
+        return []
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+        return data if isinstance(data, list) else []
+    except (OSError, json.JSONDecodeError):
+        return []
+
+
+def save_history(items: list[dict]) -> None:
+    path = history_file()
+    try:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        tmp = path.with_suffix(path.suffix + ".tmp")
+        tmp.write_text(json.dumps(items[:MAX_HISTORY_ITEMS], ensure_ascii=False, indent=2), encoding="utf-8")
+        tmp.replace(path)
+    except OSError:
+        pass
+
+
+def append_history(mode: str, relation: str, query: str, output: str, start: str, end: str, status: str, message: str) -> None:
+    output_path = resolve_output_path(output)
+    entry = {
+        "id": uuid.uuid4().hex[:12],
+        "timestamp": datetime.now(JST).strftime("%Y-%m-%d %H:%M:%S"),
+        "mode": mode,
+        "relation": relation if mode == "follow" else "",
+        "query": query,
+        "output": output,
+        "start": start if mode != "follow" else "",
+        "end": end if mode != "follow" else "",
+        "status": status,
+        "message": message,
+        "count": count_jsonl_lines(output_path),
+    }
+    with job_lock:
+        items = load_history()
+        items.insert(0, entry)
+        save_history(items)
 
 
 def translate_error(error: Exception) -> str:
@@ -220,6 +284,28 @@ def reset_output_state(payload: dict):
     return {"ok": True, "removed": removed}
 
 
+@app.get("/api/history")
+def get_history():
+    with job_lock:
+        return load_history()
+
+
+@app.post("/api/history/clear")
+def clear_history():
+    with job_lock:
+        save_history([])
+    return {"ok": True}
+
+
+@app.delete("/api/history/{entry_id}")
+def delete_history_entry(entry_id: str):
+    with job_lock:
+        items = load_history()
+        filtered = [item for item in items if item.get("id") != entry_id]
+        save_history(filtered)
+    return {"ok": True}
+
+
 @app.post("/api/open-folder")
 def open_output_folder(payload: dict):
     target_text = str(payload.get("path", "")).strip()
@@ -335,26 +421,37 @@ async def start_job(payload: dict):
         job["logs"] = []
 
     async def work():
+        history_status = "done"
+        history_message = "処理が完了しました。"
         try:
             await asyncio.to_thread(run_fetch_worker, mode, value, output, start_text, end_text, recheck, relation, limit)
             with job_lock:
                 if stop_event.is_set():
-                    job["status"] = "取得を中止しました。保存済みデータは残っています。"
+                    history_status = "cancelled"
+                    history_message = "取得を中止しました。保存済みデータは残っています。"
+                    job["status"] = history_message
                 else:
-                    job["status"] = "処理が完了しました。"
+                    history_status = "done"
+                    history_message = "処理が完了しました。"
+                    job["status"] = history_message
                 job["done"] = True
         except asyncio.CancelledError:
+            history_status = "cancelled"
+            history_message = "取得を中止しました。保存済みデータは残っています。"
             with job_lock:
-                job["status"] = "取得を中止しました。保存済みデータは残っています。"
+                job["status"] = history_message
                 job["logs"].append("[中止] 取得処理を中止しました。")
                 job["done"] = True
         except Exception as error:
             message = translate_error(error)
+            history_status = "error"
+            history_message = message
             with job_lock:
                 job["status"] = f"エラー: {message}"
                 job["logs"].append(f"[エラー] {message}")
                 job["logs"].append(f"[詳細] {type(error).__name__}: {error}")
         finally:
+            append_history(mode, relation, value, output, start_text, end_text, history_status, history_message)
             with job_lock:
                 job["running"] = False
 

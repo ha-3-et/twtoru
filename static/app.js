@@ -1,6 +1,6 @@
 const $ = (id) => document.getElementById(id);
 
-let currentView = 'account'; // 'account' | 'search' | 'follow' | 'accounts'
+let currentView = 'account'; // 'account' | 'search' | 'follow' | 'history' | 'accounts'
 let mode = 'account'; // 'account' | 'search' | 'follow'
 let followRelation = 'following'; // 'following' | 'followers'
 let previousLogs = [];
@@ -12,10 +12,13 @@ const navButtons = {
   account: $('nav-account'),
   search: $('nav-search'),
   follow: $('nav-follow'),
+  history: $('nav-history'),
   accounts: $('nav-accounts'),
 };
 const fetchView = $('fetch-view');
+const historyView = $('history-view');
 const accountsView = $('accounts-view');
+const historyList = $('history-list');
 const viewTitle = $('view-title');
 const viewSubtitle = $('view-subtitle');
 
@@ -58,6 +61,10 @@ const VIEW_META = {
   follow: {
     title: 'フォロー・フォロワー',
     subtitle: '特定ユーザーのフォロー中・フォロワー情報を JSONL で保存します',
+  },
+  history: {
+    title: '取得履歴',
+    subtitle: '過去の取得条件の確認・再設定・フォルダー確認ができます',
   },
   accounts: {
     title: 'Cookieアカウント',
@@ -276,13 +283,20 @@ function switchView(view) {
 
   if (view === 'accounts') {
     fetchView.classList.add('hidden');
+    historyView.classList.add('hidden');
     accountsView.classList.remove('hidden');
     refreshAccounts().catch((error) => {
       accountMessage.textContent = error.message;
       accountMessage.classList.add('error');
     });
+  } else if (view === 'history') {
+    fetchView.classList.add('hidden');
+    accountsView.classList.add('hidden');
+    historyView.classList.remove('hidden');
+    refreshHistory().catch(() => {});
   } else {
     mode = view;
+    historyView.classList.add('hidden');
     accountsView.classList.add('hidden');
     fetchView.classList.remove('hidden');
     updateMode();
@@ -292,6 +306,7 @@ function switchView(view) {
 navButtons.account.addEventListener('click', () => switchView('account'));
 navButtons.search.addEventListener('click', () => switchView('search'));
 navButtons.follow.addEventListener('click', () => switchView('follow'));
+navButtons.history.addEventListener('click', () => switchView('history'));
 navButtons.accounts.addEventListener('click', () => switchView('accounts'));
 
 for (const btn of document.querySelectorAll('[data-relation]')) {
@@ -519,6 +534,169 @@ $('browse-open').addEventListener('click', async () => {
   } catch (error) {
     showValidationMessage(error.message);
   }
+});
+
+/* ---------- History ---------- */
+const MODE_LABELS = {
+  account: 'アカウント投稿',
+  search: '検索結果',
+  following: 'フォロー中',
+  followers: 'フォロワー',
+};
+const HISTORY_STATUS_LABELS = {
+  done: { text: '完了', cls: 'ok' },
+  cancelled: { text: '中止', cls: 'warn' },
+  error: { text: 'エラー', cls: 'err' },
+};
+
+function renderHistory(items) {
+  historyList.replaceChildren();
+  if (!items.length) {
+    const empty = document.createElement('li');
+    empty.className = 'account-empty';
+    empty.textContent = '取得履歴はまだありません。';
+    historyList.append(empty);
+    return;
+  }
+
+  for (const item of items) {
+    const li = document.createElement('li');
+    li.className = 'history-item';
+
+    const top = document.createElement('div');
+    top.className = 'history-item-top';
+
+    const meta = document.createElement('div');
+    meta.className = 'history-meta';
+
+    const modeKey = item.mode === 'follow' ? (item.relation || 'following') : item.mode;
+    const modeBadge = document.createElement('span');
+    modeBadge.className = 'history-mode';
+    modeBadge.textContent = MODE_LABELS[modeKey] || item.mode;
+
+    const statusInfo = HISTORY_STATUS_LABELS[item.status] || { text: item.status || '不明', cls: 'warn' };
+    const statusBadge = document.createElement('span');
+    statusBadge.className = `account-status ${statusInfo.cls}`;
+    statusBadge.textContent = statusInfo.text;
+
+    const queryText = document.createElement('span');
+    queryText.className = 'history-query';
+    queryText.textContent = item.query || '(未指定)';
+
+    meta.append(modeBadge, statusBadge, queryText);
+
+    const timeEl = document.createElement('span');
+    timeEl.className = 'history-time';
+    timeEl.textContent = item.timestamp || '';
+
+    top.append(meta, timeEl);
+
+    const detail = document.createElement('div');
+    detail.className = 'history-detail';
+    const detailParts = [];
+    if (typeof item.count === 'number') {
+      detailParts.push(`保存件数: ${item.count.toLocaleString()} 件`);
+    }
+    if (item.start && item.end) {
+      detailParts.push(`期間: ${item.start} 〜 ${item.end}`);
+    }
+    if (item.output) {
+      detailParts.push(item.output);
+    }
+    detail.textContent = detailParts.join(' · ');
+
+    li.append(top, detail);
+
+    if (item.status === 'error' && item.message) {
+      const errLine = document.createElement('div');
+      errLine.className = 'account-error';
+      errLine.textContent = item.message;
+      li.append(errLine);
+    }
+
+    const actions = document.createElement('div');
+    actions.className = 'history-item-actions';
+
+    const restoreBtn = document.createElement('button');
+    restoreBtn.type = 'button';
+    restoreBtn.className = 'soft-button compact';
+    restoreBtn.textContent = '条件を復元';
+    restoreBtn.addEventListener('click', () => {
+      const targetMode = ['account', 'search', 'follow'].includes(item.mode) ? item.mode : 'account';
+      if (targetMode === 'follow') {
+        followRelation = item.relation === 'followers' ? 'followers' : 'following';
+        for (const b of document.querySelectorAll('[data-relation]')) {
+          b.classList.toggle('active', b.dataset.relation === followRelation);
+        }
+      }
+      queryInput.value = item.query || '';
+      startInput.value = item.start || '';
+      endInput.value = item.end || '';
+      if (item.output) {
+        outputInput.value = item.output;
+        outputCustomized = true;
+      } else {
+        outputCustomized = false;
+      }
+      switchView(targetMode);
+      refreshOutputInfo();
+    });
+
+    const folderBtn = document.createElement('button');
+    folderBtn.type = 'button';
+    folderBtn.className = 'secondary-button compact';
+    folderBtn.textContent = 'フォルダー';
+    folderBtn.addEventListener('click', async () => {
+      try {
+        const res = await fetch('/api/open-folder', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ path: item.output || '' }),
+        });
+        if (!res.ok) {
+          const data = await res.json();
+          throw new Error(data.detail || 'フォルダーを開けませんでした');
+        }
+      } catch (error) {
+        window.alert(error.message);
+      }
+    });
+
+    const deleteBtn = document.createElement('button');
+    deleteBtn.type = 'button';
+    deleteBtn.className = 'danger-button compact';
+    deleteBtn.textContent = '削除';
+    deleteBtn.addEventListener('click', async () => {
+      if (!item.id) return;
+      try {
+        await fetch(`/api/history/${encodeURIComponent(item.id)}`, { method: 'DELETE' });
+        await refreshHistory();
+      } catch (_) {}
+    });
+
+    actions.append(restoreBtn, folderBtn, deleteBtn);
+    li.append(actions);
+    historyList.append(li);
+  }
+}
+
+async function refreshHistory() {
+  const response = await fetch('/api/history', { cache: 'no-store' });
+  if (!response.ok) return;
+  const items = await response.json();
+  renderHistory(items);
+}
+
+$('history-refresh').addEventListener('click', () => {
+  refreshHistory().catch(() => {});
+});
+
+$('history-clear').addEventListener('click', async () => {
+  if (!window.confirm('取得履歴をすべて消去しますか？\n※保存済みJSONLデータは消えません。')) return;
+  try {
+    await fetch('/api/history/clear', { method: 'POST' });
+    await refreshHistory();
+  } catch (_) {}
 });
 
 /* ---------- Accounts ---------- */
