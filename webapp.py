@@ -532,6 +532,7 @@ async def run_scheduled_job(entry: dict) -> None:
                 "message": history_message,
                 "count": count_jsonl_lines(resolve_output_path(output)),
                 "timestamp": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
+                "target_collection_id": str(entry.get("target_collection_id", "")).strip(),
             }
         )
 
@@ -643,6 +644,7 @@ def add_schedule(payload: dict):
         "output": output,
         "relation": relation if mode == "follow" else "following",
         "limit": max(1, limit),
+        "target_collection_id": str(payload.get("target_collection_id", "")).strip(),
         "schedule_type": schedule_type,
         "interval_minutes": interval_minutes,
         "run_time": run_time,
@@ -677,6 +679,8 @@ def update_schedule(schedule_id: str, payload: dict):
                     item["run_time"] = str(payload["run_time"]).strip() or "09:00"
                 if "interval_days" in payload:
                     item["interval_days"] = max(1, min(365, int(payload["interval_days"])))
+                if "target_collection_id" in payload:
+                    item["target_collection_id"] = str(payload["target_collection_id"]).strip()
                 if item.get("enabled", True):
                     item["next_run_ts"] = compute_next_run_ts(item)
                     item["next_run_at"] = format_next_run(item["next_run_ts"])

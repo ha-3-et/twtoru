@@ -568,7 +568,49 @@ async def fetch_posts(username: str, limit: int, output: Path, recheck: bool = F
                 search_until = parse_day(state.get("search_until")) or existing_oldest_day
                 timeline_exhausted = bool(state.get("timeline_exhausted"))
                 if state.get("complete") and state.get("search_until") is not None:
-                    print(f"No older posts remain for @{username}; saved oldest post ID: {oldest_id}")
+                    print(f"過去投稿の取得は完了済みです（最古ID: {oldest_id}）。最新の投稿を確認します。")
+                    latest_added = 0
+                    seen_pages = 0
+                    with output.open("a", encoding="utf-8", newline="\n") as file:
+                        async for response in api.user_tweets_and_replies_raw(user.id, limit=-1):
+                            if is_stopped(stop_event):
+                                print(f"中止しました: 今回は {latest_added} 件追記済みです。")
+                                return
+                            tweets = list(parse_tweets(response))
+                            new_tweets = []
+                            user_tweets_on_page = 0
+                            for tweet in tweets:
+                                if str(tweet.user.id) != str(user.id):
+                                    continue
+                                user_tweets_on_page += 1
+                                post_id = str(tweet.id_str or tweet.id)
+                                if post_id in existing_ids:
+                                    continue
+                                if latest_added >= limit:
+                                    break
+                                new_tweets.append(tweet)
+                                existing_ids.add(post_id)
+                                latest_added += 1
+                            if new_tweets:
+                                seen_pages = 0
+                                reply_parents = await fetch_reply_parents(api, new_tweets)
+                                for tweet in new_tweets:
+                                    record = tweet_record(tweet)
+                                    parent = reply_parents.get(tweet.inReplyToTweetId)
+                                    if parent is not None:
+                                        record["replyParent"] = tweet_record(parent)
+                                    file.write(jsonl_dumps(record) + "\n")
+                                file.flush()
+                            elif user_tweets_on_page > 0:
+                                seen_pages += 1
+                            else:
+                                break
+                            if latest_added >= limit or seen_pages >= 2:
+                                break
+                    if latest_added:
+                        print(f"新しい投稿を {latest_added} 件追記しました。")
+                    else:
+                        print("新しい投稿はありませんでした。")
                     return
             else:
                 print("The saved cursor belongs to a different timeline; restarting from the newest page and skipping saved IDs.")
