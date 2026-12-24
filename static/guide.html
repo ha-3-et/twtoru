@@ -1,0 +1,311 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>使い方 | ついとる</title>
+    <link rel="icon" href="/assets/logo/favicon/favicon.ico" sizes="any" />
+    <link
+      rel="icon"
+      type="image/png"
+      sizes="16x16"
+      href="/assets/logo/favicon/icon-16x16.png"
+    />
+    <link
+      rel="icon"
+      type="image/png"
+      sizes="32x32"
+      href="/assets/logo/favicon/icon-32x32.png"
+    />
+    <link
+      rel="icon"
+      type="image/png"
+      sizes="128x128"
+      href="/assets/logo/favicon/icon-128x128.png"
+    />
+    <link
+      rel="icon"
+      type="image/png"
+      sizes="192x192"
+      href="/assets/logo/favicon/icon-192x192.png"
+    />
+    <link
+      rel="icon"
+      type="image/png"
+      sizes="256x256"
+      href="/assets/logo/favicon/icon-256x256.png"
+    />
+    <link
+      rel="icon"
+      type="image/png"
+      sizes="512x512"
+      href="/assets/logo/favicon/icon-512x512.png"
+    />
+    <link
+      rel="apple-touch-icon"
+      href="/assets/logo/favicon/apple-touch-icon.png"
+    />
+    <script>
+      (() => {
+        try {
+          const saved = localStorage.getItem("tsuitoru-theme") || "system";
+          const resolved =
+            saved === "system"
+              ? matchMedia("(prefers-color-scheme: dark)").matches
+                ? "dark"
+                : "light"
+              : saved;
+          document.documentElement.dataset.theme = resolved;
+          document.documentElement.dataset.themePref = saved;
+          document.documentElement.style.colorScheme = resolved;
+        } catch (_) {}
+      })();
+    </script>
+    <link rel="stylesheet" href="/static/style.css" />
+  </head>
+  <body class="doc-layout">
+    <header class="doc-topbar">
+      <div class="doc-topbar-inner">
+        <div class="doc-topbar-left">
+          <a
+            class="doc-back-btn"
+            href="/"
+            aria-label="アプリに戻る"
+            title="アプリに戻る"
+          >
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M15 6l-6 6l6 6" />
+            </svg>
+          </a>
+          <a class="doc-brand" href="/" aria-label="ついとる ホーム">
+            <img
+              class="brand-logo"
+              src="/assets/logo/twtoru.png"
+              alt="ついとる"
+            />
+          </a>
+        </div>
+        <div class="doc-topbar-right">
+          <div class="theme-control" role="group" aria-label="テーマ切り替え">
+            <button
+              class="theme-btn"
+              type="button"
+              data-theme-pref="light"
+              title="ライト"
+            >
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M8 12a4 4 0 1 0 8 0a4 4 0 1 0 -8 0" />
+                <path d="M3 12h1m8 -9v1m8 8h1m-9 8v1m-6.4 -15.4l.7 .7m12.1 -.7l-.7 .7m0 11.4l.7 .7m-12.1 -.7l-.7 .7" />
+              </svg>
+            </button>
+            <button
+              class="theme-btn"
+              type="button"
+              data-theme-pref="dark"
+              title="ダーク"
+            >
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M12 3c.132 0 .263 0 .393 0a7.5 7.5 0 0 0 7.92 12.446a9 9 0 1 1 -8.313 -12.454l0 .008" />
+              </svg>
+            </button>
+            <button
+              class="theme-btn"
+              type="button"
+              data-theme-pref="system"
+              title="システムに合わせる"
+            >
+              自動
+            </button>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <main class="doc-page">
+      <article class="doc-article">
+        <header class="doc-header">
+          <h1>使い方</h1>
+          <p class="doc-lead">
+            起動から Cookie
+            登録、投稿取得、動作に関わる使用技術をまとめています。
+          </p>
+          <nav class="doc-toc" aria-label="ページ内目次">
+            <a href="#start">01 起動する</a>
+            <a href="#fetch">02 取得する</a>
+            <a href="#cookies">03 Cookie登録</a>
+            <a href="#technology">04 使用技術</a>
+          </nav>
+        </header>
+
+        <section class="doc-section" id="start">
+          <div class="doc-section-title">
+            <span class="doc-num">01</span>
+            <h2>起動する</h2>
+          </div>
+          <p>
+            Python
+            がインストールされていれば起動できます。必要なライブラリが不足している場合は、起動時の確認画面からインストールできます。
+          </p>
+          <div class="doc-kv-list">
+            <div class="doc-kv-row">
+              <span class="doc-kv-key">ダブルクリックで起動</span>
+              <span class="doc-kv-val"><code>start-app.bat</code> を実行します。</span>
+            </div>
+            <div class="doc-kv-row">
+              <span class="doc-kv-key">コマンドで起動</span>
+              <span class="doc-kv-val"><code>python gui.py --app</code> を実行します。</span>
+            </div>
+          </div>
+        </section>
+
+        <section class="doc-section" id="fetch">
+          <div class="doc-section-title">
+            <span class="doc-num">02</span>
+            <h2>投稿・検索結果・フォローを取得する</h2>
+          </div>
+          <p>
+            左サイドバーの「取得」からモードを選び、条件と保存先を指定します。
+          </p>
+          <ol class="doc-steps">
+            <li>
+              <strong>アカウント投稿</strong>（ユーザー名、<code>@</code>
+              は省略可）、<strong>検索結果</strong>（例:
+              <code>猫 lang:ja</code>）、または<strong>フォロー・フォロワー</strong>を選びます。
+            </li>
+            <li>必要に応じて期間（アカウント投稿・検索結果）や取得上限（空欄で既定 <code>1000</code> 件）を指定します。</li>
+            <li>
+              保存先を確認して取得ボタンを押します。既定名はアカウント投稿が
+              <code>ユーザー名_tweets.jsonl</code>、検索結果が
+              <code>search_YYYYMMDD.jsonl</code>、フォロー・フォロワーが
+              <code>ユーザー名_following.jsonl</code> / <code>ユーザー名_followers.jsonl</code> です。
+            </li>
+          </ol>
+          <div class="doc-note">
+            <strong>中止・再開とフォルダー表示</strong>
+            <span>実行中は「取得を中止」で安全に停止でき、次回は続きから再開できます。レート制限で待機している場合は再開予定時刻が表示されます。完了・中止後は「フォルダーを開く」から保存先を確認できます。先頭から取り直す場合は保存先下の「再開状態をリセット」を使ってください（JSONL 本体は残ります）。</span>
+          </div>
+          <div class="doc-note">
+            <strong>全期間を再確認</strong>
+            <span>アカウント投稿モードで期間を指定していないときに使えます。保存済みデータにない過去投稿を検索して追記します。</span>
+          </div>
+        </section>
+
+        <section class="doc-section" id="cookies">
+          <div class="doc-section-title">
+            <span class="doc-num">03</span>
+            <h2>Cookieアカウントを登録する</h2>
+          </div>
+          <div class="doc-note doc-note-warn">
+            <strong>認証情報の取り扱いに注意</strong>
+            <span
+              >自分が利用する権限を持つアカウントの値のみを登録してください。値は画面ログに出力されませんが、アプリフォルダー内の
+              <code>accounts.db</code> に保存されます。</span
+            >
+          </div>
+          <ol class="doc-steps">
+            <li>
+              Chrome または Edge で
+              <a href="https://x.com" target="_blank" rel="noopener noreferrer"
+                >x.com</a
+              >
+              にログインします。
+            </li>
+            <li>
+              F12
+              キーで開発者ツールを開き、「Application（アプリケーション）」タブを選びます。
+            </li>
+            <li>
+              「Storage」内の「Cookies」から
+              <code>https://x.com</code> を開きます。
+            </li>
+            <li>
+              <code>auth_token</code> と <code>ct0</code> の Value
+              列の値をそれぞれ確認します。
+            </li>
+            <li>
+              左サイドバーの「設定 →
+              Cookieアカウント」で登録名と2つの値を入力し、「アカウントを登録」を押します。
+            </li>
+          </ol>
+          <p class="doc-caption">
+            公式手順:
+            <a
+              href="https://developer.chrome.com/docs/devtools/application/cookies"
+              target="_blank"
+              rel="noopener noreferrer"
+              >Chrome DevTools</a
+            >
+            ／
+            <a
+              href="https://learn.microsoft.com/microsoft-edge/devtools/storage/cookies"
+              target="_blank"
+              rel="noopener noreferrer"
+              >Microsoft Edge DevTools</a
+            >
+          </p>
+        </section>
+
+        <section class="doc-section" id="technology">
+          <div class="doc-section-title">
+            <span class="doc-num">04</span>
+            <h2>使用技術</h2>
+          </div>
+          <dl class="doc-kv-list">
+            <div class="doc-kv-row">
+              <dt class="doc-kv-key">Python</dt>
+              <dd class="doc-kv-val">投稿取得処理とアプリの実行環境</dd>
+            </div>
+            <div class="doc-kv-row">
+              <dt class="doc-kv-key">twscrape</dt>
+              <dd class="doc-kv-val">
+                X の投稿・検索結果の取得と Cookie アカウント管理
+              </dd>
+            </div>
+            <div class="doc-kv-row">
+              <dt class="doc-kv-key">FastAPI + Uvicorn</dt>
+              <dd class="doc-kv-val">画面と取得処理をつなぐローカルサーバー</dd>
+            </div>
+            <div class="doc-kv-row">
+              <dt class="doc-kv-key">Tkinter</dt>
+              <dd class="doc-kv-val">Windows 標準の保存先ダイアログ表示</dd>
+            </div>
+          </dl>
+        </section>
+      </article>
+    </main>
+
+    <script>
+      (() => {
+        const key = "tsuitoru-theme";
+        const mq = matchMedia("(prefers-color-scheme: dark)");
+        const apply = (pref) => {
+          const valid = ["light", "dark", "system"].includes(pref)
+            ? pref
+            : "system";
+          const resolved =
+            valid === "system" ? (mq.matches ? "dark" : "light") : valid;
+          document.documentElement.dataset.theme = resolved;
+          document.documentElement.dataset.themePref = valid;
+          document.documentElement.style.colorScheme = resolved;
+          try {
+            localStorage.setItem(key, valid);
+          } catch (_) {}
+          document.querySelectorAll("[data-theme-pref]").forEach((b) => {
+            b.classList.toggle("active", b.dataset.themePref === valid);
+          });
+        };
+        document.querySelectorAll("[data-theme-pref]").forEach((b) => {
+          b.addEventListener("click", () => apply(b.dataset.themePref));
+        });
+        mq.addEventListener("change", () => {
+          if (
+            (document.documentElement.dataset.themePref || "system") ===
+            "system"
+          )
+            apply("system");
+        });
+        apply(document.documentElement.dataset.themePref || "system");
+      })();
+    </script>
+  </body>
+</html>

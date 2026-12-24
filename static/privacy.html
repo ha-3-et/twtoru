@@ -1,0 +1,191 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>プライバシーポリシー | ついとる</title>
+    <link rel="icon" href="/assets/logo/favicon/favicon.ico" sizes="any" />
+    <link rel="icon" type="image/png" sizes="16x16" href="/assets/logo/favicon/icon-16x16.png" />
+    <link rel="icon" type="image/png" sizes="32x32" href="/assets/logo/favicon/icon-32x32.png" />
+    <link rel="icon" type="image/png" sizes="128x128" href="/assets/logo/favicon/icon-128x128.png" />
+    <link rel="icon" type="image/png" sizes="192x192" href="/assets/logo/favicon/icon-192x192.png" />
+    <link rel="icon" type="image/png" sizes="256x256" href="/assets/logo/favicon/icon-256x256.png" />
+    <link rel="icon" type="image/png" sizes="512x512" href="/assets/logo/favicon/icon-512x512.png" />
+    <link rel="apple-touch-icon" href="/assets/logo/favicon/apple-touch-icon.png" />
+    <script>
+      (() => {
+        try {
+          const saved = localStorage.getItem("tsuitoru-theme") || "system";
+          const resolved =
+            saved === "system"
+              ? matchMedia("(prefers-color-scheme: dark)").matches
+                ? "dark"
+                : "light"
+              : saved;
+          document.documentElement.dataset.theme = resolved;
+          document.documentElement.dataset.themePref = saved;
+          document.documentElement.style.colorScheme = resolved;
+        } catch (_) {}
+      })();
+    </script>
+    <link rel="stylesheet" href="/static/style.css" />
+  </head>
+  <body class="doc-layout">
+    <header class="doc-topbar">
+      <div class="doc-topbar-inner">
+        <div class="doc-topbar-left">
+          <a
+            class="doc-back-btn"
+            href="/"
+            aria-label="アプリに戻る"
+            title="アプリに戻る"
+          >
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M15 6l-6 6l6 6" />
+            </svg>
+          </a>
+          <a class="doc-brand" href="/" aria-label="ついとる ホーム">
+            <img class="brand-logo" src="/assets/logo/twtoru.png" alt="ついとる" />
+          </a>
+        </div>
+        <div class="doc-topbar-right">
+          <div class="theme-control" role="group" aria-label="テーマ切り替え">
+            <button
+              class="theme-btn"
+              type="button"
+              data-theme-pref="light"
+              title="ライト"
+            >
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M8 12a4 4 0 1 0 8 0a4 4 0 1 0 -8 0" />
+                <path d="M3 12h1m8 -9v1m8 8h1m-9 8v1m-6.4 -15.4l.7 .7m12.1 -.7l-.7 .7m0 11.4l.7 .7m-12.1 -.7l-.7 .7" />
+              </svg>
+            </button>
+            <button
+              class="theme-btn"
+              type="button"
+              data-theme-pref="dark"
+              title="ダーク"
+            >
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M12 3c.132 0 .263 0 .393 0a7.5 7.5 0 0 0 7.92 12.446a9 9 0 1 1 -8.313 -12.454l0 .008" />
+              </svg>
+            </button>
+            <button
+              class="theme-btn"
+              type="button"
+              data-theme-pref="system"
+              title="システムに合わせる"
+            >
+              自動
+            </button>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <main class="doc-page">
+      <article class="doc-article">
+        <header class="doc-header">
+          <h1>プライバシーポリシー</h1>
+          <p class="doc-lead">
+            X
+            の投稿や検索結果を取得して端末に保存するアプリ「ついとる」（以下「本アプリ」）における情報の取り扱いです。
+          </p>
+        </header>
+
+        <section class="doc-section">
+          <div class="doc-section-title">
+            <span class="doc-num">01</span>
+            <h2>端末に保存する情報</h2>
+          </div>
+          <ul class="doc-list">
+            <li>
+              登録したアカウントの
+              Cookie（<code>auth_token</code>、<code>ct0</code>）は、twscrape
+              が使用する <code>accounts.db</code> に保存されます。
+            </li>
+            <li>
+              取得した投稿や検索結果は、画面で指定した JSONL
+              ファイルに保存されます。
+            </li>
+            <li>
+              処理ログは本アプリの実行中に画面へ表示されます。Cookie
+              の値は画面ログに表示しません。
+            </li>
+          </ul>
+        </section>
+
+        <section class="doc-section">
+          <div class="doc-section-title">
+            <span class="doc-num">02</span>
+            <h2>通信について</h2>
+          </div>
+          <p>
+            本アプリは利用者の端末上で動作し、アカウント登録情報や取得データを本アプリの開発者へ送信しません。投稿の取得時には、twscrape
+            を通じて X へ通信します。X 側での情報の取り扱いは、X
+            のポリシー等をご確認ください。
+          </p>
+        </section>
+
+        <section class="doc-section">
+          <div class="doc-section-title">
+            <span class="doc-num">03</span>
+            <h2>情報の管理と削除</h2>
+          </div>
+          <p>
+            <code>accounts.db</code> と保存先の JSONL
+            ファイルは利用者の端末上にあります。Cookie
+            の登録を解除する場合は「設定 →
+            Cookieアカウント」からアカウントを削除してください。保存済み投稿データを削除する場合は、JSONL
+            ファイルを利用者自身で削除してください。
+          </p>
+        </section>
+
+        <section class="doc-section">
+          <div class="doc-section-title">
+            <span class="doc-num">04</span>
+            <h2>本ポリシーの変更</h2>
+          </div>
+          <p>
+            本アプリの機能や情報の取り扱いに変更があった場合、このページを更新します。
+          </p>
+        </section>
+      </article>
+    </main>
+
+    <script>
+      (() => {
+        const key = "tsuitoru-theme";
+        const mq = matchMedia("(prefers-color-scheme: dark)");
+        const apply = (pref) => {
+          const valid = ["light", "dark", "system"].includes(pref)
+            ? pref
+            : "system";
+          const resolved =
+            valid === "system" ? (mq.matches ? "dark" : "light") : valid;
+          document.documentElement.dataset.theme = resolved;
+          document.documentElement.dataset.themePref = valid;
+          document.documentElement.style.colorScheme = resolved;
+          try {
+            localStorage.setItem(key, valid);
+          } catch (_) {}
+          document.querySelectorAll("[data-theme-pref]").forEach((b) => {
+            b.classList.toggle("active", b.dataset.themePref === valid);
+          });
+        };
+        document.querySelectorAll("[data-theme-pref]").forEach((b) => {
+          b.addEventListener("click", () => apply(b.dataset.themePref));
+        });
+        mq.addEventListener("change", () => {
+          if (
+            (document.documentElement.dataset.themePref || "system") ===
+            "system"
+          )
+            apply("system");
+        });
+        apply(document.documentElement.dataset.themePref || "system");
+      })();
+    </script>
+  </body>
+</html>

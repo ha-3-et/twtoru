@@ -1,0 +1,485 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>ついとる</title>
+    <link rel="icon" href="/assets/logo/favicon/favicon.ico" sizes="any" />
+    <link
+      rel="icon"
+      type="image/png"
+      sizes="16x16"
+      href="/assets/logo/favicon/icon-16x16.png"
+    />
+    <link
+      rel="icon"
+      type="image/png"
+      sizes="32x32"
+      href="/assets/logo/favicon/icon-32x32.png"
+    />
+    <link
+      rel="icon"
+      type="image/png"
+      sizes="128x128"
+      href="/assets/logo/favicon/icon-128x128.png"
+    />
+    <link
+      rel="icon"
+      type="image/png"
+      sizes="192x192"
+      href="/assets/logo/favicon/icon-192x192.png"
+    />
+    <link
+      rel="icon"
+      type="image/png"
+      sizes="256x256"
+      href="/assets/logo/favicon/icon-256x256.png"
+    />
+    <link
+      rel="icon"
+      type="image/png"
+      sizes="512x512"
+      href="/assets/logo/favicon/icon-512x512.png"
+    />
+    <link
+      rel="apple-touch-icon"
+      href="/assets/logo/favicon/apple-touch-icon.png"
+    />
+    <script>
+      (() => {
+        try {
+          const saved = localStorage.getItem("tsuitoru-theme") || "system";
+          const resolved =
+            saved === "system"
+              ? matchMedia("(prefers-color-scheme: dark)").matches
+                ? "dark"
+                : "light"
+              : saved;
+          document.documentElement.dataset.theme = resolved;
+          document.documentElement.dataset.themePref = saved;
+          document.documentElement.style.colorScheme = resolved;
+        } catch (_) {}
+      })();
+    </script>
+    <link rel="stylesheet" href="/static/style.css" />
+  </head>
+  <body>
+    <div class="app-layout">
+      <aside class="sidebar" aria-label="ナビゲーション">
+        <div class="sidebar-brand">
+          <img
+            class="brand-logo"
+            src="/assets/logo/twtoru.png"
+            alt="ついとる"
+          />
+        </div>
+
+        <nav class="sidebar-nav" aria-label="メインメニュー">
+          <div class="nav-group" role="group" aria-labelledby="nav-label-fetch">
+            <div class="nav-group-label" id="nav-label-fetch">取得</div>
+            <button
+              id="nav-account"
+              class="nav-item active"
+              type="button"
+              data-view="account"
+              aria-current="page"
+            >
+              <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M8 7a4 4 0 1 0 8 0a4 4 0 1 0 -8 0" />
+                <path d="M6 21v-2a4 4 0 0 1 4 -4h4a4 4 0 0 1 4 4v2" />
+              </svg>
+              <span>アカウント投稿</span>
+            </button>
+            <button
+              id="nav-search"
+              class="nav-item"
+              type="button"
+              data-view="search"
+            >
+              <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M3 10a7 7 0 1 0 14 0a7 7 0 1 0 -14 0" />
+                <path d="M21 21l-6 -6" />
+              </svg>
+              <span>検索結果</span>
+            </button>
+            <button
+              id="nav-follow"
+              class="nav-item"
+              type="button"
+              data-view="follow"
+            >
+              <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M5 7a4 4 0 1 0 8 0a4 4 0 1 0 -8 0" />
+                <path d="M3 21v-2a4 4 0 0 1 4 -4h4a4 4 0 0 1 4 4v2" />
+                <path d="M16 3.13a4 4 0 0 1 0 7.75" />
+                <path d="M21 21v-2a4 4 0 0 0 -3 -3.85" />
+              </svg>
+              <span>フォロー・フォロワー</span>
+            </button>
+          </div>
+
+          <div class="nav-divider" role="separator" aria-hidden="true"></div>
+
+          <div
+            class="nav-group"
+            role="group"
+            aria-labelledby="nav-label-settings"
+          >
+            <div class="nav-group-label" id="nav-label-settings">設定</div>
+            <button
+              id="nav-accounts"
+              class="nav-item"
+              type="button"
+              data-view="accounts"
+            >
+              <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M8 13v.01" />
+                <path d="M12 17v.01" />
+                <path d="M12 12v.01" />
+                <path d="M16 14v.01" />
+                <path d="M11 8v.01" />
+                <path d="M13.148 3.476l2.667 1.104a4 4 0 0 0 4.656 6.14l.053 .132a3 3 0 0 1 0 2.296q -.745 1.18 -1.024 1.852q -.283 .684 -.66 2.216a3 3 0 0 1 -1.624 1.623q -1.572 .394 -2.216 .661q -.712 .295 -1.852 1.024a3 3 0 0 1 -2.296 0q -1.203 -.754 -1.852 -1.024q -.707 -.292 -2.216 -.66a3 3 0 0 1 -1.623 -1.624q -.397 -1.577 -.661 -2.216q -.298 -.718 -1.024 -1.852a3 3 0 0 1 0 -2.296q .719 -1.116 1.024 -1.852q .257 -.62 .66 -2.216a3 3 0 0 1 1.624 -1.623q 1.547 -.384 2.216 -.661q .687 -.285 1.852 -1.024a3 3 0 0 1 2.296 0" />
+              </svg>
+              <span>Cookieアカウント</span>
+              <span
+                id="account-count-badge"
+                class="nav-badge"
+                aria-label="登録アカウント数"
+                >0</span
+              >
+            </button>
+          </div>
+        </nav>
+
+        <div class="sidebar-footer">
+          <div class="theme-control" role="group" aria-label="テーマ切り替え">
+            <button
+              class="theme-btn"
+              type="button"
+              data-theme-pref="light"
+              title="ライト"
+            >
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M8 12a4 4 0 1 0 8 0a4 4 0 1 0 -8 0" />
+                <path d="M3 12h1m8 -9v1m8 8h1m-9 8v1m-6.4 -15.4l.7 .7m12.1 -.7l-.7 .7m0 11.4l.7 .7m-12.1 -.7l-.7 .7" />
+              </svg>
+            </button>
+            <button
+              class="theme-btn"
+              type="button"
+              data-theme-pref="dark"
+              title="ダーク"
+            >
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M12 3c.132 0 .263 0 .393 0a7.5 7.5 0 0 0 7.92 12.446a9 9 0 1 1 -8.313 -12.454l0 .008" />
+              </svg>
+            </button>
+            <button
+              class="theme-btn"
+              type="button"
+              data-theme-pref="system"
+              title="システムに合わせる"
+            >
+              自動
+            </button>
+          </div>
+
+          <div class="sidebar-links">
+            <a href="/static/guide.html">使い方・使用技術</a>
+            <a href="/static/privacy.html">プライバシーポリシー</a>
+            <a href="/static/terms.html">利用規約</a>
+          </div>
+        </div>
+      </aside>
+
+      <main class="main-area">
+        <header class="topbar">
+          <div class="topbar-title-group">
+            <h1 id="view-title">アカウント投稿</h1>
+            <p id="view-subtitle">ユーザー名を指定して投稿と返信を取得します</p>
+          </div>
+        </header>
+
+        <div class="main-content">
+          <section id="fetch-view" class="view-panel">
+            <div class="surface-card form-card">
+              <div class="field-group">
+                <label class="field-label" id="query-label" for="query"
+                  >X ユーザー名</label
+                >
+                <input
+                  id="query"
+                  class="text-input"
+                  placeholder="例: @example_user"
+                  autocomplete="off"
+                />
+              </div>
+
+              <div id="follow-options" class="follow-options hidden">
+                <div class="field-group">
+                  <span class="field-label">取得対象</span>
+                  <div class="segmented-control" role="group" aria-label="取得対象">
+                    <button id="rel-following" class="seg-btn active" type="button" data-relation="following">フォロー中</button>
+                    <button id="rel-followers" class="seg-btn" type="button" data-relation="followers">フォロワー</button>
+                  </div>
+                </div>
+              </div>
+
+              <div id="period-group" class="field-group">
+                <div class="field-label-row">
+                  <span class="field-label">期間（任意）</span>
+                  <button id="clear-dates" class="ghost-link" type="button">
+                    期間をクリア
+                  </button>
+                </div>
+                <div class="date-grid">
+                  <label class="date-field">
+                    <span class="date-caption">開始日</span>
+                    <input
+                      id="start"
+                      class="text-input"
+                      type="date"
+                      aria-label="開始日"
+                    />
+                  </label>
+                  <span class="date-separator" aria-hidden="true">〜</span>
+                  <label class="date-field">
+                    <span class="date-caption">終了日</span>
+                    <input
+                      id="end"
+                      class="text-input"
+                      type="date"
+                      aria-label="終了日"
+                    />
+                  </label>
+                </div>
+              </div>
+
+              <div class="field-group">
+                <label class="field-label" id="output-label" for="output">保存先（JSONL）</label>
+                <div class="output-row">
+                  <input
+                    id="output"
+                    class="text-input mono-input"
+                    value="tweets.jsonl"
+                    autocomplete="off"
+                  />
+                  <button id="browse-open" class="soft-button" type="button">
+                    <svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                      <path d="M5 4h4l3 3h7a2 2 0 0 1 2 2v8a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-11a2 2 0 0 1 2 -2" />
+                    </svg>
+                    <span>参照…</span>
+                  </button>
+                </div>
+                <div id="output-meta" class="output-meta hidden">
+                  <span id="output-meta-text"></span>
+                  <button id="reset-state-button" class="ghost-link hidden" type="button">再開状態をリセット</button>
+                </div>
+              </div>
+
+              <div class="field-group">
+                <label class="field-label" for="limit">取得上限（件数・任意）</label>
+                <input
+                  id="limit"
+                  class="text-input mono-input"
+                  type="number"
+                  min="1"
+                  step="1"
+                  placeholder="空欄で既定（1000件）"
+                />
+              </div>
+
+              <div class="action-row" id="action-row">
+                <button id="fetch-button" class="primary-button" type="button">
+                  <svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2 -2v-2" />
+                    <path d="M7 11l5 5l5 -5" />
+                    <path d="M12 4l0 12" />
+                  </svg>
+                  <span id="fetch-button-label">投稿を取得 / 続きから取得</span>
+                </button>
+                <button
+                  id="recheck-button"
+                  class="secondary-button"
+                  type="button"
+                >
+                  全期間を再確認
+                </button>
+                <button
+                  id="stop-button"
+                  class="danger-button hidden"
+                  type="button"
+                >
+                  取得を中止
+                </button>
+              </div>
+            </div>
+
+            <section id="status-card" class="status-card hidden" aria-live="polite">
+              <div id="progress" class="progress-track hidden">
+                <div class="progress-bar"></div>
+              </div>
+              <div class="status-row">
+                <p id="status"></p>
+                <button id="open-folder-button" class="soft-button compact hidden" type="button">
+                  <svg class="btn-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M5 4h4l3 3h7a2 2 0 0 1 2 2v8a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-11a2 2 0 0 1 2 -2" />
+                  </svg>
+                  <span>フォルダーを開く</span>
+                </button>
+              </div>
+            </section>
+
+            <section class="surface-card log-card">
+              <div class="log-heading">
+                <div class="log-heading-left">
+                  <h2>処理ログ</h2>
+                  <span id="log-count" class="log-count">0 行</span>
+                </div>
+                <div class="log-heading-actions">
+                  <button id="copy-log" class="text-button" type="button">
+                    <svg class="btn-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                      <path d="M7 9.667a2.667 2.667 0 0 1 2.667 -2.667h8.666a2.667 2.667 0 0 1 2.667 2.667v8.666a2.667 2.667 0 0 1 -2.667 2.667h-8.666a2.667 2.667 0 0 1 -2.667 -2.667l0 -8.666" />
+                      <path d="M4.012 16.737a2.005 2.005 0 0 1 -1.012 -1.737v-10c0 -1.1 .9 -2 2 -2h10c.75 0 1.158 .385 1.5 1" />
+                    </svg>
+                    <span class="btn-label">コピー</span>
+                  </button>
+                  <button id="clear-log" class="text-button" type="button">
+                    <svg class="btn-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                      <path d="M4 7l16 0" />
+                      <path d="M10 11l0 6" />
+                      <path d="M14 11l0 6" />
+                      <path d="M5 7l1 12a2 2 0 0 0 2 2h8a2 2 0 0 0 2 -2l1 -12" />
+                      <path d="M9 7v-3a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v3" />
+                    </svg>
+                    <span>消去</span>
+                  </button>
+                </div>
+              </div>
+              <pre
+                id="log"
+                class="log-output"
+                aria-live="polite"
+                placeholder="ここに取得状況が表示されます"
+              ></pre>
+            </section>
+          </section>
+
+          <section
+            id="accounts-view"
+            class="view-panel hidden"
+            aria-label="Cookieアカウント設定"
+          >
+            <div class="surface-card accounts-card">
+              <div class="card-header">
+                <div>
+                  <h2>登録済みアカウント</h2>
+                  <p class="card-sub">
+                    有効なアカウントを twscrape が自動で切り替えて使用します。
+                  </p>
+                </div>
+                <button id="accounts-refresh" class="soft-button" type="button">
+                  <svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M20 11a8.1 8.1 0 0 0 -15.5 -2m-.5 -4v4h4" />
+                    <path d="M4 13a8.1 8.1 0 0 0 15.5 2m.5 4v-4h-4" />
+                  </svg>
+                  <span>更新</span>
+                </button>
+              </div>
+              <ul id="account-list" class="account-list"></ul>
+            </div>
+
+            <div class="surface-card accounts-card">
+              <div class="card-header">
+                <div>
+                  <h2>Cookieアカウントを追加</h2>
+                  <p class="card-sub">
+                    自分の X アカウントの <code>auth_token</code> と
+                    <code>ct0</code> を登録します。値はログに出力しません。
+                  </p>
+                </div>
+              </div>
+              <div class="field-group">
+                <label class="field-label" for="account-alias">登録名</label>
+                <input
+                  id="account-alias"
+                  class="text-input"
+                  placeholder="例: @example"
+                  autocomplete="off"
+                />
+              </div>
+              <div class="cookie-grid">
+                <div class="field-group">
+                  <label class="field-label" for="auth-token">auth_token</label>
+                  <div class="secret-row">
+                    <input
+                      id="auth-token"
+                      class="text-input mono-input"
+                      type="password"
+                      autocomplete="off"
+                      placeholder="auth_token の値"
+                    />
+                    <button
+                      class="toggle-secret"
+                      type="button"
+                      data-target="auth-token"
+                      aria-label="auth_token を表示"
+                      title="表示 / 隠す"
+                    >
+                      <svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="M10 12a2 2 0 1 0 4 0a2 2 0 0 0 -4 0" />
+                        <path d="M21 12c-2.4 4 -5.4 6 -9 6c-3.6 0 -6.6 -2 -9 -6c2.4 -4 5.4 -6 9 -6c3.6 0 6.6 2 9 6" />
+                      </svg>
+                    </button>
+                  </div>
+                </div>
+                <div class="field-group">
+                  <label class="field-label" for="ct0-token">ct0</label>
+                  <div class="secret-row">
+                    <input
+                      id="ct0-token"
+                      class="text-input mono-input"
+                      type="password"
+                      autocomplete="off"
+                      placeholder="ct0 の値"
+                    />
+                    <button
+                      class="toggle-secret"
+                      type="button"
+                      data-target="ct0-token"
+                      aria-label="ct0 を表示"
+                      title="表示 / 隠す"
+                    >
+                      <svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="M10 12a2 2 0 1 0 4 0a2 2 0 0 0 -4 0" />
+                        <path d="M21 12c-2.4 4 -5.4 6 -9 6c-3.6 0 -6.6 -2 -9 -6c2.4 -4 5.4 -6 9 -6c3.6 0 6.6 2 9 6" />
+                      </svg>
+                    </button>
+                  </div>
+                </div>
+              </div>
+              <div class="accounts-footer-row">
+                <p id="account-message" class="account-message">
+                  Cookie内容は画面ログに表示しません。
+                </p>
+                <button id="account-add" class="primary-button" type="button">
+                  アカウントを登録
+                </button>
+              </div>
+            </div>
+
+            <div class="inline-hint">
+              <span
+                >Cookie の確認手順は
+                <a href="/static/guide.html#cookies">使い方・使用技術</a>
+                で確認できます。</span
+              >
+            </div>
+          </section>
+        </div>
+      </main>
+    </div>
+
+    <script src="/static/app.js"></script>
+  </body>
+</html>

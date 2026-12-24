@@ -1,0 +1,684 @@
+const $ = (id) => document.getElementById(id);
+
+let currentView = 'account'; // 'account' | 'search' | 'follow' | 'accounts'
+let mode = 'account'; // 'account' | 'search' | 'follow'
+let followRelation = 'following'; // 'following' | 'followers'
+let previousLogs = [];
+let logClearedCount = 0;
+let localValidationMessage = false;
+let outputCustomized = false;
+
+const navButtons = {
+  account: $('nav-account'),
+  search: $('nav-search'),
+  follow: $('nav-follow'),
+  accounts: $('nav-accounts'),
+};
+const fetchView = $('fetch-view');
+const accountsView = $('accounts-view');
+const viewTitle = $('view-title');
+const viewSubtitle = $('view-subtitle');
+
+const queryLabel = $('query-label');
+const queryInput = $('query');
+const outputLabel = $('output-label');
+const outputInput = $('output');
+const outputMeta = $('output-meta');
+const outputMetaText = $('output-meta-text');
+const resetStateButton = $('reset-state-button');
+const limitInput = $('limit');
+const periodGroup = $('period-group');
+const followOptions = $('follow-options');
+const startInput = $('start');
+const endInput = $('end');
+const actionRow = $('action-row');
+const fetchButton = $('fetch-button');
+const recheckButton = $('recheck-button');
+const stopButton = $('stop-button');
+const openFolderButton = $('open-folder-button');
+const progress = $('progress');
+const statusCard = $('status-card');
+const statusLabel = $('status');
+let lastOutputPath = '';
+const logOutput = $('log');
+const logCount = $('log-count');
+const accountCountBadge = $('account-count-badge');
+const accountList = $('account-list');
+const accountMessage = $('account-message');
+
+const VIEW_META = {
+  account: {
+    title: 'アカウント投稿',
+    subtitle: 'ユーザー名を指定して投稿と返信を取得します',
+  },
+  search: {
+    title: '検索結果',
+    subtitle: 'キーワードや X 検索演算子で投稿を検索して保存します',
+  },
+  follow: {
+    title: 'フォロー・フォロワー',
+    subtitle: '特定ユーザーのフォロー中・フォロワー情報を JSONL で保存します',
+  },
+  accounts: {
+    title: 'Cookieアカウント',
+    subtitle: 'twscrape で使う X アカウントを管理します',
+  },
+};
+
+/* ---------- Theme ---------- */
+const THEME_KEY = 'tsuitoru-theme';
+const themeMedia = window.matchMedia('(prefers-color-scheme: dark)');
+
+function applyTheme(pref) {
+  const valid = ['light', 'dark', 'system'].includes(pref) ? pref : 'system';
+  const resolved = valid === 'system' ? (themeMedia.matches ? 'dark' : 'light') : valid;
+  document.documentElement.dataset.theme = resolved;
+  document.documentElement.dataset.themePref = valid;
+  document.documentElement.style.colorScheme = resolved;
+  try {
+    localStorage.setItem(THEME_KEY, valid);
+  } catch (_) {}
+  for (const btn of document.querySelectorAll('[data-theme-pref]')) {
+    const active = btn.dataset.themePref === valid;
+    btn.classList.toggle('active', active);
+    btn.setAttribute('aria-pressed', String(active));
+  }
+}
+
+for (const btn of document.querySelectorAll('[data-theme-pref]')) {
+  btn.addEventListener('click', () => applyTheme(btn.dataset.themePref));
+}
+themeMedia.addEventListener('change', () => {
+  if ((document.documentElement.dataset.themePref || 'system') === 'system') {
+    applyTheme('system');
+  }
+});
+applyTheme(document.documentElement.dataset.themePref || 'system');
+
+/* ---------- Validation & Defaults ---------- */
+function showValidationMessage(message) {
+  localValidationMessage = true;
+  statusCard.classList.remove('hidden');
+  statusLabel.textContent = message;
+  statusLabel.classList.add('is-error');
+}
+
+function clearValidationMessage() {
+  localValidationMessage = false;
+  statusLabel.classList.remove('is-error');
+}
+
+for (const input of [queryInput, outputInput, limitInput, startInput, endInput]) {
+  input.addEventListener('input', clearValidationMessage);
+  input.addEventListener('change', clearValidationMessage);
+}
+
+let outputInfoTimer = null;
+function scheduleOutputInfo() {
+  clearTimeout(outputInfoTimer);
+  outputInfoTimer = setTimeout(refreshOutputInfo, 250);
+}
+
+async function refreshOutputInfo() {
+  const path = outputInput.value.trim();
+  if (!path || currentView === 'accounts') {
+    outputMeta.classList.add('hidden');
+    return;
+  }
+  try {
+    const response = await fetch(`/api/output-info?path=${encodeURIComponent(path)}`, { cache: 'no-store' });
+    if (!response.ok) return;
+    const info = await response.json();
+    const parts = [];
+    if (info.exists) {
+      parts.push(`保存済み: ${info.count.toLocaleString()} 件`);
+    }
+    const hasState = info.has_state || info.has_recheck_state;
+    if (hasState) {
+      parts.push('続きから再開できます');
+    }
+    if (!parts.length) {
+      outputMeta.classList.add('hidden');
+      return;
+    }
+    outputMetaText.textContent = parts.join(' · ');
+    resetStateButton.classList.toggle('hidden', !hasState);
+    outputMeta.classList.remove('hidden');
+  } catch (_) {
+    // Ignore transient server restart errors.
+  }
+}
+
+outputInput.addEventListener('input', () => {
+  outputCustomized = true;
+  scheduleOutputInfo();
+});
+
+resetStateButton.addEventListener('click', async () => {
+  const path = outputInput.value.trim();
+  if (!path || !window.confirm('再開状態（.state.json / .recheck.json）を削除して、次回から先頭から取得しますか？\n※保存済みJSONLデータは消えません。')) {
+    return;
+  }
+  try {
+    const response = await fetch('/api/reset-state', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ path }),
+    });
+    const result = await response.json();
+    if (!response.ok) throw new Error(result.detail || '再開状態をリセットできませんでした');
+    statusCard.classList.remove('hidden');
+    statusLabel.classList.remove('is-error');
+    statusLabel.textContent = '再開状態をリセットしました。';
+    await refreshOutputInfo();
+  } catch (error) {
+    showValidationMessage(error.message);
+  }
+});
+
+function updateDefaultOutput() {
+  if (outputCustomized) return;
+  if (mode === 'search') {
+    const now = new Date();
+    const today = `${now.getFullYear()}${String(now.getMonth() + 1).padStart(2, '0')}${String(now.getDate()).padStart(2, '0')}`;
+    outputInput.value = `search_${today}.jsonl`;
+    return;
+  }
+  const username = queryInput.value
+    .trim()
+    .replace(/^@/, '')
+    .replace(/[<>:"\/\\|?*\x00-\x1f]/g, '_')
+    .replace(/[. ]+$/, '');
+  if (mode === 'follow') {
+    const base = username ? `${username}_${followRelation}` : followRelation;
+    outputInput.value = `${base}.jsonl`;
+    scheduleOutputInfo();
+    return;
+  }
+  outputInput.value = username ? `${username}_tweets.jsonl` : 'tweets.jsonl';
+  scheduleOutputInfo();
+}
+
+function updateMode() {
+  const search = mode === 'search';
+  const follow = mode === 'follow';
+  updateDefaultOutput();
+  periodGroup.classList.toggle('hidden', follow);
+  followOptions.classList.toggle('hidden', !follow);
+  actionRow.classList.toggle('search-mode', search || follow);
+  queryLabel.textContent = search ? '検索キーワード / 検索演算子' : 'X ユーザー名';
+  queryInput.placeholder = search ? '例: 猫 lang:ja' : '例: @example_user';
+  if (outputLabel) {
+    outputLabel.textContent = '保存先（JSONL）';
+  }
+  const fetchText = search
+    ? '検索結果を取得'
+    : (follow ? (followRelation === 'following' ? 'フォロー中を取得' : 'フォロワーを取得') : '投稿を取得 / 続きから取得');
+  const fetchButtonLabel = $('fetch-button-label');
+  if (fetchButtonLabel) {
+    fetchButtonLabel.textContent = fetchText;
+  } else {
+    fetchButton.textContent = fetchText;
+  }
+  if (search || follow) {
+    recheckButton.textContent = '全期間を再確認';
+    recheckButton.disabled = true;
+  } else if (startInput.value || endInput.value) {
+    recheckButton.textContent = '期間指定中は対象外';
+    recheckButton.disabled = true;
+  } else {
+    recheckButton.textContent = '全期間を再確認';
+    recheckButton.disabled = false;
+  }
+}
+
+function switchView(view) {
+  currentView = view;
+  const meta = VIEW_META[view];
+  viewTitle.textContent = meta.title;
+  viewSubtitle.textContent = meta.subtitle;
+
+  for (const [key, btn] of Object.entries(navButtons)) {
+    const active = key === view;
+    btn.classList.toggle('active', active);
+    if (active) {
+      btn.setAttribute('aria-current', 'page');
+    } else {
+      btn.removeAttribute('aria-current');
+    }
+  }
+
+  if (view === 'accounts') {
+    fetchView.classList.add('hidden');
+    accountsView.classList.remove('hidden');
+    refreshAccounts().catch((error) => {
+      accountMessage.textContent = error.message;
+      accountMessage.classList.add('error');
+    });
+  } else {
+    mode = view;
+    accountsView.classList.add('hidden');
+    fetchView.classList.remove('hidden');
+    updateMode();
+  }
+}
+
+navButtons.account.addEventListener('click', () => switchView('account'));
+navButtons.search.addEventListener('click', () => switchView('search'));
+navButtons.follow.addEventListener('click', () => switchView('follow'));
+navButtons.accounts.addEventListener('click', () => switchView('accounts'));
+
+for (const btn of document.querySelectorAll('[data-relation]')) {
+  btn.addEventListener('click', () => {
+    followRelation = btn.dataset.relation;
+    for (const b of document.querySelectorAll('[data-relation]')) {
+      b.classList.toggle('active', b === btn);
+    }
+    outputCustomized = false;
+    updateMode();
+  });
+}
+
+queryInput.addEventListener('input', updateDefaultOutput);
+startInput.addEventListener('change', updateMode);
+endInput.addEventListener('change', updateMode);
+
+$('clear-dates').addEventListener('click', () => {
+  startInput.value = '';
+  endInput.value = '';
+  clearValidationMessage();
+  updateMode();
+});
+
+/* ---------- Logs ---------- */
+function updateLogCount() {
+  const visible = Math.max(0, previousLogs.length - logClearedCount);
+  logCount.textContent = `${visible} 行`;
+}
+
+$('clear-log').addEventListener('click', async () => {
+  logClearedCount = previousLogs.length;
+  logOutput.textContent = '';
+  updateLogCount();
+  try {
+    const response = await fetch('/api/logs/clear', { method: 'POST' });
+    if (response.ok) {
+      previousLogs = [];
+      logClearedCount = 0;
+      updateLogCount();
+    }
+  } catch (_) {
+    // Fallback: logClearedCount keeps cleared lines hidden on the client.
+  }
+});
+
+$('copy-log').addEventListener('click', async () => {
+  const btn = $('copy-log');
+  const label = btn.querySelector('.btn-label') || btn;
+  if (!logOutput.textContent) return;
+  try {
+    await navigator.clipboard.writeText(logOutput.textContent);
+    label.textContent = 'コピー済み';
+    setTimeout(() => { label.textContent = 'コピー'; }, 1400);
+  } catch (_) {
+    label.textContent = '失敗';
+    setTimeout(() => { label.textContent = 'コピー'; }, 1400);
+  }
+});
+
+/* ---------- Fetch ---------- */
+async function startFetch(recheck = false) {
+  const value = queryInput.value.trim();
+  const output = outputInput.value.trim();
+  if (!value || !output) {
+    showValidationMessage(!value ? 'ユーザー名または検索語を入力してください' : '保存先を入力してください');
+    return;
+  }
+  if (mode !== 'follow' && !!startInput.value !== !!endInput.value) {
+    showValidationMessage('期間を指定する場合は開始日と終了日の両方を選んでください');
+    return;
+  }
+  if (mode !== 'follow' && startInput.value && endInput.value < startInput.value) {
+    showValidationMessage('終了日は開始日以降にしてください');
+    return;
+  }
+  const rawLimit = limitInput.value.trim();
+  const limit = rawLimit ? Number.parseInt(rawLimit, 10) : 0;
+  if (rawLimit && (!Number.isFinite(limit) || limit < 1)) {
+    showValidationMessage('取得上限は 1 以上の整数で入力してください');
+    return;
+  }
+  clearValidationMessage();
+  previousLogs = [];
+  logClearedCount = 0;
+  logOutput.textContent = '';
+  updateLogCount();
+  statusCard.classList.remove('hidden');
+  progress.classList.remove('hidden');
+  openFolderButton.classList.add('hidden');
+  statusLabel.textContent = mode === 'search'
+    ? '検索結果を取得中...'
+    : (mode === 'follow'
+        ? (followRelation === 'following' ? 'フォロー中を取得中...' : 'フォロワーを取得中...')
+        : (startInput.value ? '期間指定で取得中...' : (recheck ? '全期間を再確認中...' : '投稿を取得中...')));
+  fetchButton.disabled = true;
+  recheckButton.disabled = true;
+  stopButton.classList.remove('hidden');
+  stopButton.disabled = false;
+  lastOutputPath = output;
+  try {
+    const response = await fetch('/api/start', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        mode,
+        value,
+        output,
+        start: startInput.value,
+        end: endInput.value,
+        recheck,
+        relation: followRelation,
+        limit,
+      }),
+    });
+    const result = await response.json();
+    if (!response.ok) throw new Error(result.detail || '取得を開始できませんでした');
+  } catch (error) {
+    progress.classList.add('hidden');
+    stopButton.classList.add('hidden');
+    showValidationMessage(error.message);
+    fetchButton.disabled = false;
+    updateMode();
+  }
+}
+
+fetchButton.addEventListener('click', () => startFetch(false));
+recheckButton.addEventListener('click', () => startFetch(true));
+
+stopButton.addEventListener('click', async () => {
+  stopButton.disabled = true;
+  statusCard.classList.remove('hidden');
+  statusLabel.textContent = '中止しています…';
+  try {
+    await fetch('/api/stop', { method: 'POST' });
+  } catch (_) {
+    stopButton.disabled = false;
+  }
+});
+
+openFolderButton.addEventListener('click', async () => {
+  const path = lastOutputPath || outputInput.value.trim();
+  try {
+    const response = await fetch('/api/open-folder', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ path }),
+    });
+    const result = await response.json();
+    if (!response.ok) throw new Error(result.detail || 'フォルダーを開けませんでした');
+  } catch (error) {
+    showValidationMessage(error.message);
+  }
+});
+
+let wasRunning = false;
+async function pollState() {
+  try {
+    const response = await fetch('/api/state', { cache: 'no-store' });
+    const state = await response.json();
+    if (state.logs.length < logClearedCount) {
+      logClearedCount = 0;
+    }
+    const startIndex = Math.max(previousLogs.length, logClearedCount);
+    if (state.logs.length > startIndex) {
+      for (const line of state.logs.slice(startIndex)) {
+        logOutput.textContent += `${line}\n`;
+      }
+      logOutput.scrollTop = logOutput.scrollHeight;
+    }
+    previousLogs = state.logs;
+    updateLogCount();
+    if (state.last_output) {
+      lastOutputPath = state.last_output;
+    }
+    if (!localValidationMessage) {
+      const isIdle = !state.running && (!state.status || state.status === '待機中');
+      const isError = typeof state.status === 'string' && state.status.startsWith('エラー:');
+      statusCard.classList.toggle('hidden', isIdle);
+      statusLabel.textContent = isIdle ? '' : state.status;
+      statusLabel.classList.toggle('is-error', isError);
+      openFolderButton.classList.toggle('hidden', state.running || !state.done);
+    }
+    if (state.running) {
+      wasRunning = true;
+      progress.classList.remove('hidden');
+      stopButton.classList.remove('hidden');
+      fetchButton.disabled = true;
+      recheckButton.disabled = true;
+    } else {
+      if (wasRunning) {
+        wasRunning = false;
+        refreshOutputInfo();
+      }
+      progress.classList.add('hidden');
+      stopButton.classList.add('hidden');
+      stopButton.disabled = false;
+      fetchButton.disabled = false;
+      updateMode();
+    }
+  } catch (_) {
+    // The server may be restarting while its files are being edited.
+  }
+}
+setInterval(pollState, 500);
+pollState();
+
+/* ---------- Save dialog ---------- */
+$('browse-open').addEventListener('click', async () => {
+  try {
+    const response = await fetch('/api/save-dialog', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ current: outputInput.value.trim() }),
+    });
+    const result = await response.json();
+    if (!response.ok) throw new Error(result.detail || '保存先を選べませんでした');
+    if (result.path) {
+      outputInput.value = result.path;
+      outputCustomized = true;
+      refreshOutputInfo();
+    }
+  } catch (error) {
+    showValidationMessage(error.message);
+  }
+});
+
+/* ---------- Accounts ---------- */
+function renderAccounts(accounts) {
+  const activeCount = accounts.filter((a) => a.active && a.logged_in).length;
+  accountCountBadge.textContent = String(accounts.length);
+  accountCountBadge.classList.toggle('empty', accounts.length === 0);
+  accountCountBadge.title = `登録 ${accounts.length} 件（有効 ${activeCount} 件）`;
+
+  accountList.replaceChildren();
+  if (!accounts.length) {
+    const empty = document.createElement('li');
+    empty.className = 'account-empty';
+    empty.textContent = '登録済みアカウントはありません。下のフォームから追加してください。';
+    accountList.append(empty);
+    return;
+  }
+
+  for (const account of accounts) {
+    const ok = account.active && account.logged_in;
+    const item = document.createElement('li');
+    item.className = 'account-item';
+
+    const info = document.createElement('div');
+    info.className = 'account-item-info';
+
+    const nameRow = document.createElement('div');
+    nameRow.className = 'account-name-row';
+
+    const name = document.createElement('span');
+    name.className = 'account-name';
+    name.textContent = account.username;
+
+    const badge = document.createElement('span');
+    badge.className = `account-status ${ok ? 'ok' : 'warn'}`;
+    badge.textContent = ok ? '有効' : '要確認';
+
+    nameRow.append(name, badge);
+    info.append(nameRow);
+
+    if (account.error_msg && account.error_msg !== 'None') {
+      const errText = document.createElement('span');
+      errText.className = 'account-error';
+      errText.textContent = account.error_msg;
+      info.append(errText);
+    }
+
+    const actions = document.createElement('div');
+    actions.className = 'account-item-actions';
+
+    if (!ok) {
+      const reactivateBtn = document.createElement('button');
+      reactivateBtn.type = 'button';
+      reactivateBtn.className = 'soft-button compact';
+      reactivateBtn.innerHTML =
+        '<svg class="btn-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+        '<path d="M20 11a8.1 8.1 0 0 0 -15.5 -2m-.5 -4v4h4" />' +
+        '<path d="M4 13a8.1 8.1 0 0 0 15.5 2m.5 4v-4h-4" /></svg><span>再有効化</span>';
+      reactivateBtn.addEventListener('click', () => reactivateAccount(account.username));
+      actions.append(reactivateBtn);
+    }
+
+    const removeBtn = document.createElement('button');
+    removeBtn.type = 'button';
+    removeBtn.className = 'danger-button compact';
+    removeBtn.innerHTML =
+      '<svg class="btn-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+      '<path d="M4 7l16 0" /><path d="M10 11l0 6" /><path d="M14 11l0 6" />' +
+      '<path d="M5 7l1 12a2 2 0 0 0 2 2h8a2 2 0 0 0 2 -2l1 -12" />' +
+      '<path d="M9 7v-3a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v3" /></svg><span>削除</span>';
+    removeBtn.addEventListener('click', () => deleteAccount(account.username));
+
+    actions.append(removeBtn);
+    item.append(info, actions);
+    accountList.append(item);
+  }
+}
+
+async function reactivateAccount(alias) {
+  try {
+    const response = await fetch(`/api/accounts/${encodeURIComponent(alias)}/reactivate`, { method: 'POST' });
+    const result = await response.json();
+    if (!response.ok) throw new Error(result.detail || '再有効化できませんでした');
+    accountMessage.textContent = `${alias} を再有効化しました。`;
+    accountMessage.classList.remove('error');
+    await refreshAccounts();
+  } catch (error) {
+    accountMessage.textContent = error.message;
+    accountMessage.classList.add('error');
+  }
+}
+
+async function refreshAccounts() {
+  const response = await fetch('/api/accounts', { cache: 'no-store' });
+  const accounts = await response.json();
+  renderAccounts(accounts);
+}
+
+async function deleteAccount(alias) {
+  if (!alias || !window.confirm(`「${alias}」を accounts.db から削除しますか？`)) return;
+  try {
+    const response = await fetch(`/api/accounts/${encodeURIComponent(alias)}`, { method: 'DELETE' });
+    const result = await response.json();
+    if (!response.ok) throw new Error(result.detail || '削除できませんでした');
+    accountMessage.textContent = `${alias} を削除しました。`;
+    accountMessage.classList.remove('error');
+    await refreshAccounts();
+  } catch (error) {
+    accountMessage.textContent = error.message;
+    accountMessage.classList.add('error');
+  }
+}
+
+$('accounts-refresh').addEventListener('click', () => {
+  refreshAccounts().catch((error) => {
+    accountMessage.textContent = error.message;
+    accountMessage.classList.add('error');
+  });
+});
+
+const EYE_ICON =
+  '<svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+  '<path d="M10 12a2 2 0 1 0 4 0a2 2 0 0 0 -4 0" />' +
+  '<path d="M21 12c-2.4 4 -5.4 6 -9 6c-3.6 0 -6.6 -2 -9 -6c2.4 -4 5.4 -6 9 -6c3.6 0 6.6 2 9 6" /></svg>';
+const EYE_OFF_ICON =
+  '<svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+  '<path d="M10.585 10.587a2 2 0 0 0 2.829 2.828" />' +
+  '<path d="M16.681 16.673a8.717 8.717 0 0 1 -4.681 1.327c-3.6 0 -6.6 -2 -9 -6c1.272 -2.12 2.712 -3.678 4.32 -4.674m2.86 -1.146a9.055 9.055 0 0 1 1.82 -.18c3.6 0 6.6 2 9 6c-.666 1.11 -1.379 2.067 -2.138 2.87" />' +
+  '<path d="M3 3l18 18" /></svg>';
+
+for (const toggle of document.querySelectorAll('.toggle-secret')) {
+  toggle.addEventListener('click', () => {
+    const input = $(toggle.dataset.target);
+    const showing = input.type === 'text';
+    input.type = showing ? 'password' : 'text';
+    toggle.innerHTML = showing ? EYE_ICON : EYE_OFF_ICON;
+    toggle.setAttribute('aria-label', showing ? '値を表示' : '値を隠す');
+  });
+}
+
+$('account-add').addEventListener('click', async () => {
+  const alias = $('account-alias').value.trim();
+  const authToken = $('auth-token').value.trim();
+  const ct0 = $('ct0-token').value.trim();
+  if (!alias || !authToken || !ct0) {
+    accountMessage.textContent = '登録名、auth_token、ct0 を入力してください。';
+    accountMessage.classList.add('error');
+    return;
+  }
+  const cookies = `auth_token=${authToken}; ct0=${ct0}`;
+  try {
+    const response = await fetch('/api/accounts', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ alias, cookies }),
+    });
+    const result = await response.json();
+    if (!response.ok) throw new Error(result.detail || '登録できませんでした');
+    $('account-alias').value = '';
+    $('auth-token').value = '';
+    $('ct0-token').value = '';
+    accountMessage.textContent = `${alias} を登録しました。`;
+    accountMessage.classList.remove('error');
+    await refreshAccounts();
+  } catch (error) {
+    accountMessage.textContent = error.message;
+    accountMessage.classList.add('error');
+  }
+});
+
+/* ---------- Init ---------- */
+updateMode();
+refreshAccounts().catch(() => {});
+
+/* ---------- Live reload ---------- */
+let frontendVersion = null;
+async function checkFrontendChanges() {
+  try {
+    const response = await fetch('/api/version', { cache: 'no-store' });
+    const version = JSON.stringify(await response.json());
+    if (frontendVersion === null) {
+      frontendVersion = version;
+    } else if (version !== frontendVersion) {
+      window.location.reload();
+    }
+  } catch (_) {
+    // The server may be restarting while Python files are being edited.
+  }
+}
+checkFrontendChanges();
+setInterval(checkFrontendChanges, 1000);

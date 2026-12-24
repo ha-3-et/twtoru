@@ -1,0 +1,27 @@
+# Personal / credential data (never commit)
+accounts.db
+accounts.db-*
+
+# Fetched posts, backups, and resume state
+*.jsonl
+*.jsonl.*
+*.bak
+2023_2024.json
+
+# Legacy / dev-only local files
+main2.py
+start.bat
+
+# Python cache
+__pycache__/
+*.py[cod]
+*.pyo
+
+# Virtual environments
+.venv/
+venv/
+
+# OS / Editor
+.DS_Store
+Thumbs.db
+.vscode/
