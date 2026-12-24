@@ -3,9 +3,8 @@ import asyncio
 import json
 import re
 import sys
-from datetime import date, datetime, timedelta
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
-from zoneinfo import ZoneInfo
 
 from twscrape import API
 from twscrape.models import parse_tweets, parse_user, parse_users
@@ -104,7 +103,7 @@ def read_existing_posts(output: Path) -> tuple[set[str], date | None, date | Non
 
 
 TIMELINE = "user_tweets_and_replies"
-JST = ZoneInfo("Asia/Tokyo")
+JST = timezone(timedelta(hours=9))
 
 
 def jsonl_dumps(record) -> str:
@@ -139,7 +138,7 @@ def localize_timestamps(value):
                 try:
                     timestamp = datetime.fromisoformat(item.replace("Z", "+00:00"))
                     if timestamp.tzinfo is None:
-                        timestamp = timestamp.replace(tzinfo=ZoneInfo("UTC"))
+                        timestamp = timestamp.replace(tzinfo=timezone.utc)
                     value[key] = timestamp.astimezone(JST).isoformat()
                 except ValueError:
                     pass
