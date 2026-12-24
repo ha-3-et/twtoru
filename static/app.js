@@ -607,6 +607,12 @@ function renderHistory(items) {
     if (typeof item.count === 'number') {
       detailParts.push(`保存件数: ${item.count.toLocaleString()} 件`);
     }
+    if (item.limit && item.limit > 0) {
+      detailParts.push(`上限: ${item.limit.toLocaleString()} 件`);
+    }
+    if (item.recheck) {
+      detailParts.push('全期間再確認');
+    }
     if (item.start && item.end) {
       detailParts.push(`期間: ${item.start} 〜 ${item.end}`);
     }
@@ -642,6 +648,7 @@ function renderHistory(items) {
       queryInput.value = item.query || '';
       startInput.value = item.start || '';
       endInput.value = item.end || '';
+      limitInput.value = item.limit && item.limit > 0 ? String(item.limit) : '';
       if (item.output) {
         outputInput.value = item.output;
         outputCustomized = true;

@@ -120,7 +120,18 @@ def save_history(items: list[dict]) -> None:
         pass
 
 
-def append_history(mode: str, relation: str, query: str, output: str, start: str, end: str, status: str, message: str) -> None:
+def append_history(
+    mode: str,
+    relation: str,
+    query: str,
+    output: str,
+    start: str,
+    end: str,
+    status: str,
+    message: str,
+    limit: int = 0,
+    recheck: bool = False,
+) -> None:
     output_path = resolve_output_path(output)
     entry = {
         "id": uuid.uuid4().hex[:12],
@@ -131,6 +142,8 @@ def append_history(mode: str, relation: str, query: str, output: str, start: str
         "output": output,
         "start": start if mode != "follow" else "",
         "end": end if mode != "follow" else "",
+        "limit": limit if limit and limit > 0 else 0,
+        "recheck": bool(recheck) if mode == "account" else False,
         "status": status,
         "message": message,
         "count": count_jsonl_lines(output_path),
@@ -360,15 +373,18 @@ def delete_history_entry(entry_id: str):
 @app.post("/api/open-folder")
 def open_output_folder(payload: dict):
     target_text = str(payload.get("path", "")).strip()
-    target = Path(target_text).expanduser() if target_text else ROOT
-    if not target.is_absolute():
-        target = ROOT / target
+    target = resolve_output_path(target_text) if target_text else DATA_ROOT
     folder = target if target.is_dir() else target.parent
+    while not folder.exists() and folder != folder.parent:
+        folder = folder.parent
     if not folder.exists():
-        folder = ROOT
+        folder = DATA_ROOT
     try:
         if os.name == "nt":
-            os.startfile(str(folder))
+            if target.is_file():
+                subprocess.Popen(["explorer", f"/select,{target}"])
+            else:
+                os.startfile(str(folder))
         else:
             subprocess.Popen(["xdg-open", str(folder)])
     except Exception as error:
@@ -400,9 +416,7 @@ def run_cancellable(coro, cancel_event: threading.Event):
 
 
 def run_fetch_worker(mode, value, output_text, start_text, end_text, recheck, relation="following", limit=0):
-    output = Path(output_text).expanduser()
-    if not output.is_absolute():
-        output = ROOT / output
+    output = resolve_output_path(output_text)
     effective_limit = limit if limit and limit > 0 else 1000
     if mode == "follow":
         with contextlib.redirect_stdout(LogWriter()), contextlib.redirect_stderr(LogWriter()):
@@ -502,7 +516,18 @@ async def start_job(payload: dict):
                 job["logs"].append(f"[エラー] {message}")
                 job["logs"].append(f"[詳細] {type(error).__name__}: {error}")
         finally:
-            append_history(mode, relation, value, output, start_text, end_text, history_status, history_message)
+            append_history(
+                mode,
+                relation,
+                value,
+                output,
+                start_text,
+                end_text,
+                history_status,
+                history_message,
+                limit=limit,
+                recheck=recheck,
+            )
             with job_lock:
                 job["running"] = False
 
