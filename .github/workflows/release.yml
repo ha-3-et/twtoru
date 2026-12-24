@@ -50,6 +50,21 @@ jobs:
             --hidden-import webapp `
             gui.py
 
+      - name: Ensure Inno Setup
+        run: |
+          if (-not (Get-Command iscc -ErrorAction SilentlyContinue)) {
+            choco install innosetup -y --no-progress
+          }
+
+      - name: Build installer (twtoru-setup.exe)
+        run: |
+          $version = $env:GITHUB_REF_NAME -replace '^v', ''
+          $iscc = (Get-Command iscc -ErrorAction SilentlyContinue).Source
+          if (-not $iscc) {
+            $iscc = "C:\Program Files (x86)\Inno Setup 6\ISCC.exe"
+          }
+          & $iscc "/DMyAppVersion=$version" "installer\twtoru.iss"
+
       - name: Create Draft Release
         uses: softprops/action-gh-release@v2
         with:
@@ -57,3 +72,4 @@ jobs:
           generate_release_notes: true
           files: |
             dist/twtoru.exe
+            dist/twtoru-setup.exe

@@ -27,8 +27,20 @@ from twscrape import API
 from main import fetch_follows, fetch_posts, fetch_search_results, normalize_username
 
 
+def resolve_app_root() -> Path:
+    if getattr(sys, "frozen", False):
+        exe_dir = Path(sys.executable).resolve().parent
+        if (exe_dir / "installed.flag").is_file():
+            base = Path(os.environ.get("LOCALAPPDATA") or Path.home())
+            data_root = base / "twtoru"
+            data_root.mkdir(parents=True, exist_ok=True)
+            return data_root
+        return exe_dir
+    return Path(__file__).resolve().parent
+
+
 BUNDLE_ROOT = Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parent))
-ROOT = Path(sys.executable).resolve().parent if getattr(sys, "frozen", False) else Path(__file__).resolve().parent
+ROOT = resolve_app_root()
 STATIC = BUNDLE_ROOT / "static"
 app = FastAPI(title="ついとる")
 app.mount("/static", StaticFiles(directory=STATIC), name="static")
