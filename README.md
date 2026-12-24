@@ -33,7 +33,12 @@ python -m pip install -r requirements.txt
 - **保存先フォルダーを開く**: 取得完了・中止後に、ステータス欄から保存先のフォルダーをすぐ開けます。
 - **テーマ切替**: 左サイドバー下部の切替でライト / ダーク / 自動（システム連動）を選択できます。
 
-既定の保存名は、アカウント投稿が `ユーザー名_tweets.jsonl`、検索結果が `search_YYYYMMDD.jsonl`、フォロー・フォロワーが `ユーザー名_following.jsonl` / `ユーザー名_followers.jsonl` です。
+既定の保存先は `data/` フォルダー配下です。
+
+- アカウント投稿: `data/accounts/ユーザー名_tweets.jsonl`
+- 検索結果: `data/search/search_YYYYMMDD.jsonl`
+- フォロー中: `data/following/ユーザー名_following.jsonl`
+- フォロワー: `data/followers/ユーザー名_followers.jsonl`
 
 GUIでは [Gen Interface JP](https://gen.typesetting.jp/) v0.8.1 の Regular、コード・ログ表示には Noto Sans Mono を使用しています（`fonts/` に同梱、SIL Open Font License 1.1）。
 

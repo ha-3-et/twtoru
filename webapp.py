@@ -144,8 +144,13 @@ def get_frontend_version():
 def choose_output_file(payload: dict):
     from tkinter import Tk, filedialog
 
-    current = Path(str(payload.get("current", ""))).expanduser()
-    initial_dir = current.parent if current.parent.is_dir() else ROOT
+    current = resolve_output_path(str(payload.get("current", "")).strip() or "data/accounts/tweets.jsonl")
+    initial_dir = current.parent
+    if not initial_dir.is_dir():
+        try:
+            initial_dir.mkdir(parents=True, exist_ok=True)
+        except OSError:
+            initial_dir = ROOT
     initial_name = current.name if current.name else "tweets.jsonl"
     root = Tk()
     root.withdraw()

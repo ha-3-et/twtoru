@@ -3,6 +3,7 @@ accounts.db
 accounts.db-*
 
 # Fetched posts, backups, and resume state
+data/
 *.jsonl
 *.jsonl.*
 *.bak

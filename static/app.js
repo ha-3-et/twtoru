@@ -181,21 +181,22 @@ function updateDefaultOutput() {
   if (mode === 'search') {
     const now = new Date();
     const today = `${now.getFullYear()}${String(now.getMonth() + 1).padStart(2, '0')}${String(now.getDate()).padStart(2, '0')}`;
-    outputInput.value = `search_${today}.jsonl`;
+    outputInput.value = `data/search/search_${today}.jsonl`;
+    scheduleOutputInfo();
     return;
   }
   const username = queryInput.value
     .trim()
-    .replace(/^@/, '')
+    .replace(/^[@＠]/, '')
     .replace(/[<>:"\/\\|?*\x00-\x1f]/g, '_')
     .replace(/[. ]+$/, '');
   if (mode === 'follow') {
     const base = username ? `${username}_${followRelation}` : followRelation;
-    outputInput.value = `${base}.jsonl`;
+    outputInput.value = `data/${followRelation}/${base}.jsonl`;
     scheduleOutputInfo();
     return;
   }
-  outputInput.value = username ? `${username}_tweets.jsonl` : 'tweets.jsonl';
+  outputInput.value = username ? `data/accounts/${username}_tweets.jsonl` : 'data/accounts/tweets.jsonl';
   scheduleOutputInfo();
 }
 
