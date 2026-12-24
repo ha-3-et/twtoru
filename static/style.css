@@ -1348,6 +1348,61 @@ input[type="password"]::-ms-clear {
 /* =========================================================
    Responsive
    ========================================================= */
+.input-history {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.input-history.hidden {
+  display: none;
+}
+
+.history-chip {
+  display: inline-flex;
+  align-items: center;
+  border-radius: 999px;
+  border: 1px solid var(--border, #d0d7de);
+  background: var(--surface-subtle, var(--surface-2, rgba(127, 127, 127, 0.08)));
+  font-size: 12px;
+  overflow: hidden;
+}
+
+.history-chip-label,
+.history-chip-remove {
+  background: transparent;
+  border: none;
+  color: inherit;
+  cursor: pointer;
+  font: inherit;
+}
+
+.history-chip-label {
+  padding: 4px 6px 4px 10px;
+}
+
+.history-chip-label:hover {
+  color: var(--accent, #1d9bf0);
+}
+
+.history-chip-label:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.history-chip-remove {
+  padding: 4px 8px 4px 4px;
+  opacity: 0.65;
+  font-size: 13px;
+  line-height: 1;
+}
+
+.history-chip-remove:hover {
+  opacity: 1;
+  color: #f4212e;
+}
+
 @media (max-width: 820px) {
   .app-layout {
     display: flex;

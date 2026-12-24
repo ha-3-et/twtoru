@@ -226,6 +226,11 @@
                   placeholder="例: @example_user"
                   autocomplete="off"
                 />
+                <div
+                  id="query-history"
+                  class="input-history hidden"
+                  aria-label="入力履歴"
+                ></div>
               </div>
 
               <div id="follow-options" class="follow-options hidden">
@@ -284,10 +289,6 @@
                     <span>参照…</span>
                   </button>
                 </div>
-                <div id="output-meta" class="output-meta hidden">
-                  <span id="output-meta-text"></span>
-                  <button id="reset-state-button" class="ghost-link hidden" type="button">再開状態をリセット</button>
-                </div>
               </div>
 
               <div class="field-group">
@@ -300,6 +301,11 @@
                   step="1"
                   placeholder="空欄で既定（1000件）"
                 />
+              </div>
+
+              <div id="output-meta" class="output-meta hidden">
+                <span id="output-meta-text"></span>
+                <button id="reset-state-button" class="ghost-link hidden" type="button">再開状態をリセット</button>
               </div>
 
               <div class="action-row" id="action-row">

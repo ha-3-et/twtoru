@@ -251,6 +251,81 @@ function updateDefaultOutput() {
   scheduleOutputInfo();
 }
 
+const queryHistoryEl = $('query-history');
+const USERNAME_HISTORY_KEY = 'twtoru-username-history';
+const SEARCH_HISTORY_KEY = 'twtoru-search-history';
+
+function loadInputHistory(key) {
+  try {
+    const parsed = JSON.parse(localStorage.getItem(key) || '[]');
+    return Array.isArray(parsed) ? parsed.filter(item => typeof item === 'string' && item.trim()) : [];
+  } catch {
+    return [];
+  }
+}
+
+function saveInputHistory(key, items) {
+  try {
+    localStorage.setItem(key, JSON.stringify(items));
+  } catch {
+    // ignore storage errors
+  }
+}
+
+function rememberInputHistory(targetMode, raw) {
+  const isSearch = targetMode === 'search';
+  const clean = isSearch ? raw.trim() : raw.trim().replace(/^@/, '');
+  if (!clean) return;
+  const key = isSearch ? SEARCH_HISTORY_KEY : USERNAME_HISTORY_KEY;
+  const prev = loadInputHistory(key);
+  const next = [clean, ...prev.filter(item => item.toLowerCase() !== clean.toLowerCase())].slice(0, 15);
+  saveInputHistory(key, next);
+  renderInputHistory();
+}
+
+function removeInputHistory(targetMode, target) {
+  const isSearch = targetMode === 'search';
+  const key = isSearch ? SEARCH_HISTORY_KEY : USERNAME_HISTORY_KEY;
+  const next = loadInputHistory(key).filter(item => item !== target);
+  saveInputHistory(key, next);
+  renderInputHistory();
+}
+
+function renderInputHistory() {
+  if (!queryHistoryEl) return;
+  const isSearch = mode === 'search';
+  const key = isSearch ? SEARCH_HISTORY_KEY : USERNAME_HISTORY_KEY;
+  const items = loadInputHistory(key);
+  queryHistoryEl.innerHTML = '';
+  queryHistoryEl.classList.toggle('hidden', items.length === 0);
+  queryHistoryEl.setAttribute('aria-label', isSearch ? '検索履歴' : '入力履歴');
+  for (const item of items) {
+    const chip = document.createElement('span');
+    chip.className = 'history-chip';
+
+    const label = document.createElement('button');
+    label.type = 'button';
+    label.className = 'history-chip-label';
+    label.textContent = isSearch ? item : `@${item}`;
+    label.disabled = isJobRunning;
+    label.addEventListener('click', () => {
+      queryInput.value = item;
+      updateDefaultOutput();
+      queryInput.focus();
+    });
+
+    const remove = document.createElement('button');
+    remove.type = 'button';
+    remove.className = 'history-chip-remove';
+    remove.textContent = '×';
+    remove.setAttribute('aria-label', `${item}を履歴から削除`);
+    remove.addEventListener('click', () => removeInputHistory(mode, item));
+
+    chip.append(label, remove);
+    queryHistoryEl.append(chip);
+  }
+}
+
 function updateMode() {
   const search = mode === 'search';
   const follow = mode === 'follow';
@@ -273,6 +348,7 @@ function updateMode() {
     fetchButton.textContent = fetchText;
   }
   updateRecheckButton();
+  renderInputHistory();
 }
 
 function switchView(view) {
@@ -400,6 +476,7 @@ async function startFetch(recheck = false) {
     return;
   }
   clearValidationMessage();
+  rememberInputHistory(mode, value);
   previousLogs = [];
   logClearedCount = 0;
   logOutput.textContent = '';
