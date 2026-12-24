@@ -425,6 +425,9 @@ def delete_history_entry(entry_id: str):
 SCHEDULES_PATH = ROOT / "schedules.json"
 SETTINGS_PATH = ROOT / "settings.json"
 scheduler_started = False
+app_window = None
+window_hidden = False
+force_quit = False
 
 
 def load_settings() -> dict:
@@ -452,12 +455,28 @@ def get_settings():
 
 @app.post("/api/settings")
 def update_settings(payload: dict):
+    global force_quit
     with job_lock:
         settings = load_settings()
+        was_enabled = bool(settings.get("background_enabled", False))
         if "background_enabled" in payload:
             settings["background_enabled"] = bool(payload["background_enabled"])
         save_settings(settings)
-        return settings
+        should_quit = was_enabled and not settings["background_enabled"] and (window_hidden or app_window is None)
+    if should_quit:
+        force_quit = True
+
+        def _shutdown():
+            if app_window is not None:
+                try:
+                    app_window.destroy()
+                    return
+                except Exception:
+                    pass
+            os._exit(0)
+
+        threading.Timer(0.2, _shutdown).start()
+    return settings
 
 
 def load_schedules() -> list[dict]:
@@ -955,6 +974,7 @@ def start_app():
         win_h = min(win_h, max(640, primary_screen.height - 60))
         win_x = max(0, (primary_screen.width - win_w) // 2)
         win_y = max(0, (primary_screen.height - win_h) // 2)
+    global app_window
     window = webview.create_window(
         "ついとる",
         "http://127.0.0.1:8092",
@@ -965,11 +985,16 @@ def start_app():
         screen=primary_screen,
         min_size=(760, 640),
     )
+    app_window = window
 
     def on_closing():
+        global window_hidden
+        if force_quit:
+            return True
         with job_lock:
             keep_running = bool(load_settings().get("background_enabled", False))
         if keep_running:
+            window_hidden = True
             window.hide()
             return False
         return True
