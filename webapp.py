@@ -19,12 +19,13 @@ from twscrape import API
 from main import fetch_follows, fetch_posts, fetch_search_results, normalize_username
 
 
-ROOT = Path(__file__).resolve().parent
-STATIC = ROOT / "static"
+BUNDLE_ROOT = Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parent))
+ROOT = Path(sys.executable).resolve().parent if getattr(sys, "frozen", False) else Path(__file__).resolve().parent
+STATIC = BUNDLE_ROOT / "static"
 app = FastAPI(title="ついとる")
 app.mount("/static", StaticFiles(directory=STATIC), name="static")
-app.mount("/fonts", StaticFiles(directory=ROOT / "fonts"), name="fonts")
-app.mount("/assets", StaticFiles(directory=ROOT / "public" / "assets"), name="assets")
+app.mount("/fonts", StaticFiles(directory=BUNDLE_ROOT / "fonts"), name="fonts")
+app.mount("/assets", StaticFiles(directory=BUNDLE_ROOT / "public" / "assets"), name="assets")
 job_lock = threading.Lock()
 stop_event = threading.Event()
 job = {"running": False, "status": "待機中", "logs": [], "last_output": "", "done": False}
@@ -112,7 +113,7 @@ def index():
 
 @app.get("/favicon.ico")
 def favicon():
-    return FileResponse(ROOT / "public" / "assets" / "logo" / "favicon" / "favicon.ico")
+    return FileResponse(BUNDLE_ROOT / "public" / "assets" / "logo" / "favicon" / "favicon.ico")
 
 
 @app.get("/api/state")
@@ -391,7 +392,7 @@ async def remove_account(alias: str):
     return {"ok": True}
 
 
-if __name__ == "__main__":
+def start_app():
     os.chdir(ROOT)
     if sys.stdout is None:
         sys.stdout = open(os.devnull, "w", encoding="utf-8")
@@ -438,5 +439,9 @@ if __name__ == "__main__":
         screen=primary_screen,
         min_size=(760, 640),
     )
-    icon_path = ROOT / "public" / "assets" / "logo" / "favicon" / "favicon.ico"
+    icon_path = BUNDLE_ROOT / "public" / "assets" / "logo" / "favicon" / "favicon.ico"
     webview.start(debug=False, icon=str(icon_path) if icon_path.is_file() else None)
+
+
+if __name__ == "__main__":
+    start_app()

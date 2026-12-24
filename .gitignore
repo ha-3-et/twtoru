@@ -13,10 +13,13 @@ data/
 main2.py
 start.bat
 
-# Python cache
+# Python cache & builds
 __pycache__/
 *.py[cod]
 *.pyo
+build/
+dist/
+*.spec
 
 # Virtual environments
 .venv/

@@ -4,13 +4,12 @@ from importlib.util import find_spec
 import os
 from pathlib import Path
 import queue
-import runpy
 import subprocess
 import sys
 import threading
 
 
-ROOT = Path(__file__).resolve().parent
+ROOT = Path(sys.executable).resolve().parent if getattr(sys, "frozen", False) else Path(__file__).resolve().parent
 
 
 def missing_packages() -> list[str]:
@@ -103,8 +102,10 @@ def install_missing(packages: list[str]) -> bool:
 
 
 if __name__ == "__main__":
-    missing = missing_packages()
-    if missing and not install_missing(missing):
-        raise SystemExit(1)
-    web_app = ROOT / "webapp.py"
-    runpy.run_path(str(web_app), run_name="__main__")
+    if not getattr(sys, "frozen", False):
+        missing = missing_packages()
+        if missing and not install_missing(missing):
+            raise SystemExit(1)
+    from webapp import start_app
+
+    start_app()
