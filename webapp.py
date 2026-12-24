@@ -13,8 +13,8 @@ from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
 import uvicorn
-from fastapi import FastAPI, HTTPException
-from fastapi.responses import FileResponse
+from fastapi import FastAPI, HTTPException, Request
+from fastapi.responses import FileResponse, Response
 from fastapi.staticfiles import StaticFiles
 
 if sys.stdout is None:
@@ -72,6 +72,32 @@ ROOT = resolve_app_root()
 DATA_ROOT = resolve_data_root()
 STATIC = BUNDLE_ROOT / "static"
 app = FastAPI(title="ついとる")
+ALLOWED_ORIGIN_RE = re.compile(r"^https?://(?:127\.0\.0\.1|localhost)(?::\d+)?$|^https://[a-z0-9-]+\.github\.io$", re.IGNORECASE)
+
+
+@app.middleware("http")
+async def cors_and_pna_middleware(request: Request, call_next):
+    origin = request.headers.get("origin", "")
+    allowed = bool(origin and ALLOWED_ORIGIN_RE.match(origin))
+    if request.method == "OPTIONS" and allowed:
+        headers = {
+            "Access-Control-Allow-Origin": origin,
+            "Access-Control-Allow-Methods": "GET, POST, DELETE, OPTIONS",
+            "Access-Control-Allow-Headers": "Content-Type",
+            "Access-Control-Max-Age": "600",
+        }
+        if request.headers.get("access-control-request-private-network") == "true":
+            headers["Access-Control-Allow-Private-Network"] = "true"
+        return Response(status_code=204, headers=headers)
+    response = await call_next(request)
+    if allowed:
+        response.headers["Access-Control-Allow-Origin"] = origin
+        response.headers["Vary"] = "Origin"
+        if request.headers.get("access-control-request-private-network") == "true":
+            response.headers["Access-Control-Allow-Private-Network"] = "true"
+    return response
+
+
 app.mount("/static", StaticFiles(directory=STATIC), name="static")
 app.mount("/fonts", StaticFiles(directory=BUNDLE_ROOT / "fonts"), name="fonts")
 app.mount("/assets", StaticFiles(directory=BUNDLE_ROOT / "public" / "assets"), name="assets")
@@ -333,6 +359,27 @@ def get_output_info(path: str = ""):
         "has_state": state_path.is_file(),
         "has_recheck_state": recheck_path.is_file(),
     }
+
+
+@app.get("/api/output-file")
+def get_output_file(path: str = ""):
+    path_text = path.strip()
+    if not path_text:
+        raise HTTPException(400, "ファイルパスが指定されていません")
+    output = resolve_output_path(path_text).resolve()
+    if output.suffix.lower() != ".jsonl":
+        raise HTTPException(403, "JSONLファイル以外は読み込めません")
+    data_root = DATA_ROOT.resolve()
+    with job_lock:
+        last_output_text = job["last_output"]
+    last_output = resolve_output_path(last_output_text).resolve() if last_output_text else None
+    in_data_root = output == data_root or data_root in output.parents
+    is_last_output = last_output is not None and output == last_output
+    if not in_data_root and not is_last_output:
+        raise HTTPException(403, "許可されていないファイルパスです")
+    if not output.is_file():
+        raise HTTPException(404, "ファイルが見つかりません")
+    return FileResponse(output, media_type="application/x-ndjson; charset=utf-8", filename=output.name)
 
 
 @app.post("/api/reset-state")
