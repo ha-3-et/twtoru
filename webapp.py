@@ -379,7 +379,12 @@ def get_output_file(path: str = ""):
         raise HTTPException(403, "許可されていないファイルパスです")
     if not output.is_file():
         raise HTTPException(404, "ファイルが見つかりません")
-    return FileResponse(output, media_type="application/x-ndjson; charset=utf-8", filename=output.name)
+    return FileResponse(
+        output,
+        media_type="application/x-ndjson; charset=utf-8",
+        filename=output.name,
+        headers={"Cache-Control": "no-store"},
+    )
 
 
 @app.post("/api/reset-state")

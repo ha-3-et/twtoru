@@ -128,6 +128,7 @@ def tweet_record(tweet) -> dict:
     record = tweet.dict()
     record["type"] = tweet_type(tweet)
     localize_timestamps(record)
+    expand_tco_links(record)
     return upgrade_profile_images(record)
 
 
@@ -147,6 +148,38 @@ def localize_timestamps(value):
     elif isinstance(value, list):
         for item in value:
             localize_timestamps(item)
+    return value
+
+
+def expand_tco_links(value):
+    if isinstance(value, dict):
+        content = value.get("rawContent")
+        links = value.get("links")
+        if isinstance(content, str) and isinstance(links, list):
+            for link in links:
+                if isinstance(link, dict):
+                    tcourl = link.get("tcourl")
+                    expanded = link.get("url")
+                    if isinstance(tcourl, str) and isinstance(expanded, str) and tcourl and expanded:
+                        content = content.replace(tcourl, expanded)
+            value["rawContent"] = content
+
+        description = value.get("rawDescription")
+        desc_links = value.get("descriptionLinks")
+        if isinstance(description, str) and isinstance(desc_links, list):
+            for link in desc_links:
+                if isinstance(link, dict):
+                    tcourl = link.get("tcourl")
+                    expanded = link.get("url")
+                    if isinstance(tcourl, str) and isinstance(expanded, str) and tcourl and expanded:
+                        description = description.replace(tcourl, expanded)
+            value["rawDescription"] = description
+
+        for item in value.values():
+            expand_tco_links(item)
+    elif isinstance(value, list):
+        for item in value:
+            expand_tco_links(item)
     return value
 
 
@@ -178,6 +211,7 @@ def user_record(user) -> dict:
     record = user.dict()
     record["profileExternalUrl"] = user_external_url(user)
     localize_timestamps(record)
+    expand_tco_links(record)
     return upgrade_profile_images(record)
 
 
