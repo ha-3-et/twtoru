@@ -237,26 +237,6 @@ def read_existing_user_ids(output: Path) -> set[str]:
     return existing_ids
 
 
-def save_follow_state(
-    state_path: Path,
-    username: str,
-    relation: str,
-    user_id: int,
-    cursor,
-    complete: bool = False,
-):
-    state = {
-        "username": username,
-        "relation": relation,
-        "user_id": str(user_id),
-        "cursor": cursor,
-        "complete": complete,
-    }
-    temporary_path = state_path.with_suffix(state_path.suffix + ".tmp")
-    temporary_path.write_text(json.dumps(state, ensure_ascii=False), encoding="utf-8")
-    temporary_path.replace(state_path)
-
-
 def is_stopped(stop_event) -> bool:
     return stop_event is not None and stop_event.is_set()
 
@@ -319,85 +299,85 @@ async def fetch_follows(username: str, relation: str, output: Path, limit: int =
 
     output.parent.mkdir(parents=True, exist_ok=True)
     state_path = output.with_suffix(output.suffix + ".state.json")
-    existing_ids = read_existing_user_ids(output)
-    cursor = None
     if state_path.exists():
-        try:
-            state = json.loads(state_path.read_text(encoding="utf-8"))
-            if (
-                state.get("username", "").casefold() == username.casefold()
-                and state.get("relation") == relation
-                and str(state.get("user_id")) == str(user.id)
-            ):
-                if state.get("complete"):
-                    print(f"@{username} の{label}は最後まで取得済みです（保存済み: {len(existing_ids)} 件）。続きからやり直す場合は .state.json を削除してください。")
-                    return
-                cursor = state.get("cursor")
-                if cursor:
-                    print(f"前回の続きから再開します（保存済み: {len(existing_ids)} 件）。")
-        except (OSError, json.JSONDecodeError):
-            print(f"再開状態ファイル {state_path} を読み込めなかったため、先頭から重複をスキップして取得します。")
+        state_path.unlink(missing_ok=True)
+    existing_ids = read_existing_user_ids(output)
 
-    max_add = limit if limit and limit > 0 else None
-    saved_count = 0
+    max_count = limit if limit and limit > 0 else None
+    seen_ids: set[str] = set()
+    records: list[dict] = []
     cancelled = False
     limit_reached = False
-    kv = {"cursor": cursor} if cursor else None
 
     print(f"@{username} の{label}を取得開始します（出力: {output} / 既存: {len(existing_ids)} 件）")
     raw_stream = (
-        api.following_raw(user.id, limit=-1, kv=kv)
+        api.following_raw(user.id, limit=-1)
         if relation == "following"
-        else api.followers_raw(user.id, limit=-1, kv=kv)
+        else api.followers_raw(user.id, limit=-1)
     )
 
     try:
-        with output.open("a", encoding="utf-8", newline="\n") as file:
-            async for response in raw_stream:
+        async for response in raw_stream:
+            if is_stopped(stop_event):
+                cancelled = True
+                break
+            next_cursor = api._get_cursor(response.json())
+            users = list(parse_users(response))
+            for target_user in users:
                 if is_stopped(stop_event):
                     cancelled = True
                     break
-                next_cursor = api._get_cursor(response.json())
-                users = list(parse_users(response))
-                for target_user in users:
-                    if is_stopped(stop_event):
-                        cancelled = True
-                        break
-                    user_id = str(getattr(target_user, "id_str", None) or getattr(target_user, "id", ""))
-                    if not user_id or user_id in existing_ids:
-                        continue
-                    if max_add is not None and saved_count >= max_add:
-                        limit_reached = True
-                        break
-                    existing_ids.add(user_id)
-                    file.write(jsonl_dumps(user_record(target_user)) + "\n")
-                    saved_count += 1
-                    if saved_count % 100 == 0:
-                        file.flush()
-                        print(f"{label}を {saved_count} 件追加しました（合計 {len(existing_ids)} 件）…")
-                file.flush()
-                if cancelled:
-                    save_follow_state(state_path, username, relation, user.id, cursor, complete=False)
+                user_id = str(getattr(target_user, "id_str", None) or getattr(target_user, "id", ""))
+                if not user_id or user_id in seen_ids:
+                    continue
+                if max_count is not None and len(records) >= max_count:
+                    limit_reached = True
                     break
-                if limit_reached:
-                    save_follow_state(state_path, username, relation, user.id, cursor, complete=False)
-                    break
-                cursor = next_cursor
-                save_follow_state(state_path, username, relation, user.id, cursor, complete=False)
-                if not next_cursor:
-                    save_follow_state(state_path, username, relation, user.id, None, complete=True)
-                    break
+                seen_ids.add(user_id)
+                records.append(user_record(target_user))
+                if len(records) % 100 == 0:
+                    print(f"{label}を {len(records)} 件取得中…")
+            if cancelled or limit_reached or not next_cursor:
+                break
     except asyncio.CancelledError:
-        save_follow_state(state_path, username, relation, user.id, cursor, complete=False)
-        print(f"中止しました: 今回は {saved_count} 件追加（合計 {len(existing_ids)} 件）。次回は続きから再開できます。")
+        cancelled = True
+        print(f"中止しました: {len(records)} 件取得済みでした（既存ファイル {len(existing_ids)} 件は保持しています）。")
         raise
 
     if cancelled:
-        print(f"中止しました: 今回は {saved_count} 件追加（合計 {len(existing_ids)} 件）。次回は続きから再開できます。")
-    elif limit_reached:
-        print(f"上限件数に達したため停止しました: 今回は {saved_count} 件追加（合計 {len(existing_ids)} 件）。続きは再実行で取得できます。")
+        print(f"中止しました: {len(records)} 件取得済みでした（既存ファイル {len(existing_ids)} 件は保持しています）。")
+        return
+
+    if limit_reached:
+        added_records = [rec for rec in records if str(rec.get("id_str") or rec.get("id") or "") not in existing_ids]
+        if not output.exists():
+            tmp_path = output.with_suffix(output.suffix + ".tmp")
+            with tmp_path.open("w", encoding="utf-8", newline="\n") as file:
+                for rec in records:
+                    file.write(jsonl_dumps(rec) + "\n")
+            tmp_path.replace(output)
+            print(f"上限件数に達したため停止しました: {len(records)} 件保存しました（全件取得でないため減少分は未反映です）。")
+        elif added_records:
+            with output.open("a", encoding="utf-8", newline="\n") as file:
+                for rec in added_records:
+                    file.write(jsonl_dumps(rec) + "\n")
+            print(f"上限件数に達したため停止しました: 新規 {len(added_records)} 件を追記しました（全件取得でないため減少分は未反映です）。")
+        else:
+            print(f"上限件数に達したため停止しました: 追加: 0 件（全件取得でないため減少分は未反映です）。")
+        return
+
+    tmp_path = output.with_suffix(output.suffix + ".tmp")
+    with tmp_path.open("w", encoding="utf-8", newline="\n") as file:
+        for rec in records:
+            file.write(jsonl_dumps(rec) + "\n")
+    tmp_path.replace(output)
+
+    added_count = len(seen_ids - existing_ids)
+    removed_count = len(existing_ids - seen_ids)
+    if added_count == 0 and removed_count == 0:
+        print(f"完了: @{username} の{label}に変更はありませんでした（合計 {len(records)} 件 / 追加: 0 件 / 減少: 0 件 / {output}）。")
     else:
-        print(f"完了: @{username} の{label}を {saved_count} 件追加しました（合計 {len(existing_ids)} 件 / {output}）。")
+        print(f"完了: @{username} の{label}を更新しました（合計 {len(records)} 件 / +{added_count}件 / -{removed_count}件 / {output}）。")
 
 
 def save_state(
