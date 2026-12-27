@@ -1348,6 +1348,26 @@ input[type="password"]::-ms-clear {
 /* =========================================================
    Responsive
    ========================================================= */
+.inline-log-preview {
+  width: 100%;
+  margin: 8px 0 0;
+  padding: 10px 12px;
+  max-height: 200px;
+  overflow: auto;
+  border-radius: 8px;
+  border: 1px solid var(--border, #d0d7de);
+  background: var(--surface-subtle, rgba(127, 127, 127, 0.08));
+  font-family: "Noto Sans Mono", ui-monospace, monospace;
+  font-size: 12px;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.inline-log-preview.hidden {
+  display: none;
+}
+
 .schedule-card {
   padding: 16px 18px 18px;
 }

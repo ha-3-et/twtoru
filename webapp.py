@@ -158,6 +158,8 @@ def append_history(
     message: str,
     limit: int = 0,
     recheck: bool = False,
+    target_collection_id: str = "",
+    logs: list[str] | None = None,
 ) -> None:
     output_path = resolve_output_path(output)
     entry = {
@@ -174,6 +176,8 @@ def append_history(
         "status": status,
         "message": message,
         "count": count_jsonl_lines(output_path),
+        "target_collection_id": target_collection_id,
+        "logs": list(logs[-200:]) if logs else [],
     }
     with job_lock:
         items = load_history()
@@ -540,24 +544,29 @@ async def run_scheduled_job(entry: dict) -> None:
             job["logs"].append(f"[エラー] {history_message}")
     finally:
         with job_lock:
+            captured_logs = list(job["logs"][-200:])
             job["running"] = False
+            items = load_schedules()
+            for item in items:
+                if item.get("id") == entry.get("id"):
+                    item["last_status"] = history_status
+                    item["last_message"] = history_message
+                    item["last_logs"] = captured_logs
+                    break
+            save_schedules(items)
         append_history(
-            {
-                "id": uuid.uuid4().hex[:12],
-                "mode": mode,
-                "relation": relation,
-                "query": value,
-                "output": output,
-                "start": "",
-                "end": "",
-                "recheck": False,
-                "limit": limit,
-                "status": history_status,
-                "message": history_message,
-                "count": count_jsonl_lines(resolve_output_path(output)),
-                "timestamp": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
-                "target_collection_id": str(entry.get("target_collection_id", "")).strip(),
-            }
+            mode,
+            relation,
+            value,
+            output,
+            "",
+            "",
+            history_status,
+            history_message,
+            limit=limit,
+            recheck=False,
+            target_collection_id=str(entry.get("target_collection_id", "")).strip(),
+            logs=captured_logs,
         )
 
 
@@ -878,6 +887,8 @@ async def start_job(payload: dict):
                 job["logs"].append(f"[エラー] {message}")
                 job["logs"].append(f"[詳細] {type(error).__name__}: {error}")
         finally:
+            with job_lock:
+                captured_logs = list(job["logs"][-200:])
             append_history(
                 mode,
                 relation,
@@ -889,6 +900,7 @@ async def start_job(payload: dict):
                 history_message,
                 limit=limit,
                 recheck=recheck,
+                logs=captured_logs,
             )
             with job_lock:
                 job["running"] = False

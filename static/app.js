@@ -566,10 +566,25 @@ function renderSchedules(items) {
     const parts = [formatScheduleRule(item)];
     if (item.limit) parts.push(`上限: ${Number(item.limit).toLocaleString()} 件`);
     if (item.enabled && item.next_run_at) parts.push(`次回: ${item.next_run_at}`);
-    if (item.last_run_at) parts.push(`前回: ${item.last_run_at}`);
+    if (item.last_run_at) {
+      const resultLabel = item.last_status === 'done'
+        ? '成功'
+        : item.last_status === 'cancelled'
+          ? '中止'
+          : item.last_status === 'error'
+            ? '失敗'
+            : '';
+      parts.push(`前回: ${item.last_run_at}${resultLabel ? `（${resultLabel}）` : ''}`);
+    }
     meta.textContent = parts.join(' · ');
 
     info.append(top, meta);
+    if (item.last_status === 'error' && item.last_message) {
+      const errLine = document.createElement('div');
+      errLine.className = 'account-error';
+      errLine.textContent = item.last_message;
+      info.append(errLine);
+    }
 
     const actions = document.createElement('div');
     actions.className = 'history-item-actions';
@@ -596,8 +611,24 @@ function renderSchedules(items) {
       await loadSchedules();
     });
 
-    actions.append(toggle, del);
-    row.append(info, actions);
+    if (Array.isArray(item.last_logs) && item.last_logs.length > 0) {
+      const logBox = document.createElement('pre');
+      logBox.className = 'inline-log-preview hidden';
+      logBox.textContent = item.last_logs.join('\n');
+      const logBtn = document.createElement('button');
+      logBtn.type = 'button';
+      logBtn.className = 'soft-button compact';
+      logBtn.textContent = '前回のログ';
+      logBtn.addEventListener('click', () => {
+        const hidden = logBox.classList.toggle('hidden');
+        logBtn.textContent = hidden ? '前回のログ' : 'ログを閉じる';
+      });
+      actions.append(logBtn, toggle, del);
+      row.append(info, actions, logBox);
+    } else {
+      actions.append(toggle, del);
+      row.append(info, actions);
+    }
     scheduleListEl.append(row);
   }
 }
@@ -905,6 +936,21 @@ function renderHistory(items) {
     restoreBtn.type = 'button';
     restoreBtn.className = 'soft-button compact';
     restoreBtn.textContent = '条件を復元';
+    if (Array.isArray(item.logs) && item.logs.length > 0) {
+      const logBox = document.createElement('pre');
+      logBox.className = 'inline-log-preview hidden';
+      logBox.textContent = item.logs.join('\n');
+      const logBtn = document.createElement('button');
+      logBtn.type = 'button';
+      logBtn.className = 'soft-button compact';
+      logBtn.textContent = 'ログを表示';
+      logBtn.addEventListener('click', () => {
+        const hidden = logBox.classList.toggle('hidden');
+        logBtn.textContent = hidden ? 'ログを表示' : 'ログを閉じる';
+      });
+      actions.append(logBtn);
+      li.append(logBox);
+    }
     restoreBtn.addEventListener('click', () => {
       const targetMode = ['account', 'search', 'follow'].includes(item.mode) ? item.mode : 'account';
       if (targetMode === 'follow') {

@@ -37,3 +37,13 @@ Name: "{autodesktop}\ついとる"; Filename: "{app}\twtoru.exe"; Tasks: desktop
 
 [Run]
 Filename: "{app}\twtoru.exe"; Description: "ついとるを起動する"; Flags: nowait postinstall skipifsilent
+
+[Code]
+function PrepareToInstall(var NeedsRestart: Boolean): String;
+var
+  ResultCode: Integer;
+begin
+  Exec(ExpandConstant('{sys}\taskkill.exe'), '/F /T /IM twtoru.exe', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
+  Sleep(500);
+  Result := '';
+end;
